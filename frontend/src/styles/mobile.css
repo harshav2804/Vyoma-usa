@@ -1,0 +1,1037 @@
+/* =========================================================
+   Vyoma USA — mobile polish (loaded last, after luxury.css)
+   Phones and tablets: < 960px. Desktop layout is untouched.
+   ========================================================= */
+
+/* ---------- Animated count-up numbers ----------
+   The number is rendered in a <span> inside the stat's <strong>. Label rules such as
+   ".stat span { font-size: .6rem }" were shrinking the number too, so it always
+   inherits the look of the element it sits in. */
+span.count-up {
+  display: inline !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font: inherit !important;
+  color: inherit !important;
+  letter-spacing: inherit !important;
+  text-transform: inherit !important;
+  -webkit-text-fill-color: inherit;
+}
+
+/* ---------- Global touch & text behaviour ---------- */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+a,
+button,
+[role='button'],
+input,
+select,
+textarea,
+label {
+  -webkit-tap-highlight-color: rgba(0, 113, 190, 0.12);
+  touch-action: manipulation;
+}
+
+body.no-scroll {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+@media (max-width: 959px) {
+  /* Long words, emails and URLs never push the page sideways */
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  li,
+  a,
+  strong,
+  span {
+    overflow-wrap: break-word;
+  }
+
+  img,
+  video,
+  iframe {
+    max-width: 100%;
+  }
+
+  /* 16px form text stops iPhone Safari from zooming in when a field is tapped */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* ---------- Top bar: always pinned & visible on mobile when scrolling ---------- */
+  .site-header {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .site-header__toggle {
+    width: 44px;
+    height: 44px;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .primary-nav,
+  .site-header.is-scrolled .primary-nav {
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    z-index: 999;
+  }
+
+  .primary-nav__link {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+  }
+
+  .primary-nav__donate {
+    min-height: 48px;
+  }
+
+  .site-header__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 998;
+    background: rgba(0, 34, 102, 0.28);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    animation: vy-fade-in 0.2s ease both;
+  }
+}
+
+@media (min-width: 960px) {
+  .site-header__backdrop {
+    display: none;
+  }
+}
+
+@keyframes vy-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- Phones (< 640px) ---------- */
+@media (max-width: 639px) {
+  /* Home hero stats: readable numbers, three across */
+  .hero-give__strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  .hero-give__strip div {
+    padding: 0.75rem 0.25rem !important;
+  }
+  .hero-give__strip div + div {
+    border-left: 1px solid rgba(0, 113, 190, 0.14) !important;
+    border-top: 0 !important;
+  }
+  .hero-give__strip strong {
+    font-size: 1.2rem !important;
+    line-height: 1.15;
+  }
+  .hero-give__strip div > span {
+    margin-top: 0.15rem;
+    font-size: 0.6rem !important;
+    line-height: 1.3;
+    letter-spacing: 0.05em !important;
+  }
+
+  /* Home "About" photo: the small inset photo was covering the caption */
+  .lux-about__inset-photo {
+    display: none;
+  }
+  .lux-about__photo-caption {
+    right: 0.75rem;
+  }
+
+  /* Patrons stay two per row instead of one very tall column */
+  .lux-patrons__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  /* Apps page phone mock-up: title and platforms no longer overlap */
+  .noir-device__footer {
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+  }
+  .noir-device__footer > div {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+  .noir-device__platforms {
+    flex: 1 1 100%;
+  }
+
+  /* Apps hero stats row */
+  .noir-apps-hero__specs {
+    gap: 0.75rem;
+  }
+  .noir-apps-hero__specs strong {
+    font-size: 1.1rem;
+  }
+  .noir-apps-hero__specs span {
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+  }
+
+  /* Comfortable tap targets for buttons and pill links */
+  .btn,
+  .lux-link {
+    min-height: 44px;
+  }
+}
+
+/* Very small phones (e.g. iPhone SE 1st gen, 320px) */
+@media (max-width: 359px) {
+  .hero-give__strip {
+    grid-template-columns: 1fr !important;
+  }
+  .hero-give__strip div + div {
+    border-left: 0 !important;
+    border-top: 1px solid rgba(0, 113, 190, 0.14) !important;
+  }
+  .lux-patrons__grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ---------- Admin studio on phones and tablets ---------- */
+@media (max-width: 980px) {
+  .vy-adm-side {
+    box-shadow: none;
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    visibility: hidden;
+    transition: transform 0.25s ease, visibility 0s linear 0.25s;
+  }
+  .vy-adm-side.is-open {
+    visibility: visible;
+    box-shadow: 20px 0 50px rgba(7, 86, 166, 0.22);
+    transition: transform 0.25s ease, visibility 0s;
+  }
+  .vy-adm-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(0, 34, 102, 0.32);
+    animation: vy-fade-in 0.2s ease both;
+  }
+  .vy-adm-menu-btn {
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 981px) {
+  .vy-adm-backdrop {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .vy-adm-top {
+    gap: 0.75rem;
+    padding: 0.7rem 0.9rem;
+  }
+  .vy-adm-top__left {
+    min-width: 0;
+    gap: 0.65rem;
+  }
+  .vy-adm-top h1 {
+    font-size: 1.25rem;
+    line-height: 1.2;
+    margin: 0;
+  }
+  .vy-adm-top p {
+    display: none;
+  }
+  .vy-adm-preview-btn {
+    padding: 0.6rem 0.85rem;
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
+  .vy-adm-preview-btn span {
+    display: none;
+  }
+  .vy-adm-quick-btn {
+    justify-content: flex-start;
+    text-align: left;
+    padding: 0.85rem 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header,
+  .vy-adm-side {
+    transition: none !important;
+  }
+}
+
+/* ---------- Back-to-top button (phones/tablets, shown while the top bar is hidden) ---------- */
+.back-to-top {
+  display: none;
+}
+
+@media (max-width: 959px) {
+  .back-to-top {
+    position: fixed;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(1rem, calc(env(safe-area-inset-bottom) + 0.5rem));
+    z-index: 90;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 1.5px solid rgba(0, 144, 255, 0.35);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    -webkit-backdrop-filter: saturate(180%) blur(12px);
+    backdrop-filter: saturate(180%) blur(12px);
+    color: #003388;
+    box-shadow: 0 12px 28px -12px rgba(0, 51, 136, 0.45);
+    opacity: 0;
+    transform: translateY(16px) scale(0.9);
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 0.8, 0.24, 1);
+    cursor: pointer;
+  }
+  .back-to-top.is-visible {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .back-to-top:active {
+    transform: scale(0.94);
+  }
+}
+
+/* ---------- Narrow phones: grid items may shrink below their content width ---------- */
+@media (max-width: 639px) {
+  [class*='__grid'] > *,
+  [class*='__cell'],
+  .lux-crs-toolbar > *,
+  .noir-frame-card,
+  .noir-suite-card {
+    min-width: 0;
+  }
+  .lux-crs-search input,
+  .lux-crs-filters select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+/* ============================================================================
+   COMPREHENSIVE MOBILE FOOTER & CARD COMPACTION (<= 767px)
+   Makes every card and the footer crisp, proportional, and easy to scan
+   ============================================================================ */
+@media (max-width: 767px) {
+  /* 1. Compact, Balanced 2-Column Mobile Footer */
+  .lux-footer__main {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 1.5rem 1rem !important;
+    padding-block: 2.25rem 1.5rem !important;
+  }
+
+  .lux-footer__brand {
+    grid-column: 1 / -1 !important;
+    padding-bottom: 1.15rem;
+    border-bottom: 1px solid rgba(135, 189, 233, 0.22);
+  }
+
+  .lux-footer__brand .site-footer__logo img {
+    max-width: 126px !important;
+    height: auto;
+  }
+
+  .lux-footer__brand p {
+    font-size: 0.88rem !important;
+    line-height: 1.55 !important;
+    margin-block: 0.7rem !important;
+  }
+
+  .lux-footer__ein-badge {
+    font-size: 0.76rem !important;
+    padding: 0.4rem 0.75rem !important;
+  }
+
+  .lux-footer__col h2,
+  .lux-footer__contact h2 {
+    font-size: 0.78rem !important;
+    margin-bottom: 0.55rem !important;
+  }
+
+  .lux-footer__col ul {
+    gap: 0.35rem !important;
+  }
+
+  .lux-footer__col a,
+  .lux-footer__contact address,
+  .lux-footer__contact-link {
+    font-size: 0.84rem !important;
+    line-height: 1.45 !important;
+  }
+
+  .lux-footer__monument {
+    padding-block: 1.35rem !important;
+  }
+
+  .lux-footer__monument-verse {
+    font-size: 0.85rem !important;
+    margin-bottom: 0.25rem !important;
+  }
+
+  .lux-footer__letter {
+    font-size: clamp(2rem, 11vw, 3rem) !important;
+  }
+
+  .lux-footer__monument-sub {
+    font-size: 0.68rem !important;
+    letter-spacing: 0.1em !important;
+  }
+
+  .lux-footer__bottom-inner {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    gap: 0.55rem !important;
+    padding-block: 0.9rem 1.1rem !important;
+    font-size: 0.78rem !important;
+  }
+
+  .lux-footer__legal-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.65rem 1rem !important;
+  }
+
+  /* 2. Global Section & Hero Tightening on Mobile */
+  .section {
+    padding-block: 2.25rem !important;
+  }
+
+  .lux-crs-summary {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.6rem !important;
+    margin-top: 1.25rem !important;
+  }
+
+  .lux-crs-summary > div {
+    padding: 0.75rem 0.6rem !important;
+    border-radius: 14px !important;
+  }
+
+  .lux-crs-summary strong {
+    font-size: 1.25rem !important;
+  }
+
+  .lux-crs-summary span {
+    font-size: 0.68rem !important;
+  }
+
+  /* 3. Home Page Cards — Compact & Proportional */
+  /* Fix Home Hero legal shield icon wrapping onto its own line */
+  .hero-give__legal {
+    display: inline-flex !important;
+    flex-wrap: nowrap !important;
+    align-items: flex-start !important;
+    text-align: center !important;
+    gap: 0.35rem !important;
+    max-width: 100%;
+    padding-inline: 0.25rem;
+  }
+
+  .hero-give__legal .icon {
+    flex-shrink: 0;
+    margin-top: 0.12rem;
+  }
+
+  /* Fix Home About MIT photo: never let badges cover the photograph */
+  .lux-about__visual {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.65rem !important;
+  }
+
+  .lux-about__main-photo {
+    max-height: none !important;
+    aspect-ratio: 16 / 10 !important;
+    border-radius: 18px !important;
+  }
+
+  .lux-about__photo-caption {
+    position: absolute !important;
+    left: 0.6rem !important;
+    right: 0.6rem !important;
+    bottom: 0.6rem !important;
+    padding: 0.5rem 0.75rem !important;
+    border-radius: 12px !important;
+    background: rgba(4, 29, 61, 0.84) !important;
+  }
+
+  .lux-about__photo-caption span {
+    font-size: 0.62rem !important;
+    margin-bottom: 0.1rem !important;
+  }
+
+  .lux-about__photo-caption strong {
+    font-size: 0.82rem !important;
+    line-height: 1.25 !important;
+  }
+
+  .lux-about__seal {
+    position: static !important;
+    transform: none !important;
+    max-width: none !important;
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.65rem !important;
+    padding: 0.7rem 1rem !important;
+    border-radius: 14px !important;
+    text-align: left !important;
+  }
+
+  .lux-about__seal-num {
+    font-size: 1.4rem !important;
+    line-height: 1 !important;
+    flex-shrink: 0;
+  }
+
+  .lux-about__seal-label {
+    font-size: 0.86rem !important;
+    line-height: 1.25 !important;
+    max-width: none !important;
+  }
+
+  .lux-about__copy .lux-about__lead,
+  .lux-about__copy .lux-about__body {
+    font-size: 0.94rem !important;
+    line-height: 1.55 !important;
+  }
+
+  .lux-about__pillar {
+    padding: 0.9rem 1rem !important;
+    border-radius: 16px !important;
+  }
+
+  .lux-work__grid,
+  .lux-init__grid,
+  .lux-community__grid {
+    gap: 0.95rem !important;
+  }
+
+  .lux-work-card,
+  .lux-init-card,
+  .lux-comm-card,
+  .lux-founder-card {
+    border-radius: 18px !important;
+  }
+
+  .lux-work-card__media,
+  .lux-init-card__media,
+  .lux-comm-card__media {
+    height: 165px !important;
+    aspect-ratio: auto !important;
+  }
+
+  .lux-work-card__body,
+  .lux-init-card__body,
+  .lux-comm-card__body,
+  .lux-founder-card__body {
+    padding: 1rem 1.05rem !important;
+  }
+
+  .lux-work-card__body h3,
+  .lux-init-card__body h3,
+  .lux-comm-card__body h3 {
+    font-size: 1.05rem !important;
+    margin-bottom: 0.35rem !important;
+  }
+
+  .lux-work-card__body p,
+  .lux-init-card__body p,
+  .lux-comm-card__body p {
+    font-size: 0.88rem !important;
+    line-height: 1.5 !important;
+  }
+
+  /* Impact Stats: 2x2 compact grid instead of 4 giant cards */
+  .lux-impact__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.7rem !important;
+  }
+
+  .lux-impact-card {
+    padding: 1rem 0.8rem !important;
+    border-radius: 16px !important;
+  }
+
+  .lux-impact-card strong {
+    font-size: 1.55rem !important;
+  }
+
+  .lux-impact-card span {
+    font-size: 0.72rem !important;
+  }
+
+  /* Patrons & Founding Members */
+  .lux-patrons__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.75rem !important;
+  }
+
+  .lux-patron-card {
+    padding: 0.9rem 0.7rem !important;
+    border-radius: 16px !important;
+  }
+
+  .lux-patron-card__ring,
+  .lux-patron-card img {
+    width: 66px !important;
+    height: 66px !important;
+  }
+
+  .lux-patron-card h3 {
+    font-size: 0.88rem !important;
+  }
+
+  /* Founding Members: Clean horizontal portrait cards so 100% of every face is visible */
+  .lux-founders__grid {
+    gap: 0.85rem !important;
+  }
+
+  .lux-founder-card {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 0.9rem !important;
+    padding: 0.75rem !important;
+    border-radius: 18px !important;
+    text-align: left !important;
+  }
+
+  .lux-founder-card__photo,
+  .lux-founder-card__media {
+    flex: 0 0 96px !important;
+    width: 96px !important;
+    height: 104px !important;
+    min-height: 0 !important;
+    aspect-ratio: auto !important;
+    border-radius: 14px !important;
+    overflow: hidden !important;
+    position: relative !important;
+  }
+
+  .lux-founder-card__photo::after,
+  .lux-founder-card__media::after {
+    display: none !important;
+  }
+
+  .lux-founder-card__photo img,
+  .lux-founder-card__media img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: center top !important;
+  }
+
+  .lux-founder-card__role,
+  .lux-founder-card__badge {
+    position: static !important;
+    display: inline-block !important;
+    margin-bottom: 0.3rem !important;
+    font-size: 0.66rem !important;
+    padding: 0.18rem 0.55rem !important;
+  }
+
+  .lux-founder-card__body {
+    flex: 1 !important;
+    min-width: 0 !important;
+    padding: 0.15rem 0.25rem !important;
+    text-align: left !important;
+  }
+
+  .lux-founder-card__body h3 {
+    font-size: 1.02rem !important;
+    margin: 0 0 0.2rem !important;
+  }
+
+  .lux-founder-card__body p {
+    font-size: 0.78rem !important;
+    margin: 0 !important;
+  }
+
+  /* Moving Tour Strip Tiles */
+  .lux-tour-tile {
+    width: 240px !important;
+    height: 155px !important;
+    border-radius: 16px !important;
+  }
+
+  /* Support Pavilion ("Knowledge deserves to be shared.") — Compact & Crisp on Mobile */
+  .lux-sanctuary {
+    padding: 1.35rem 0.95rem !important;
+    border-radius: 20px !important;
+  }
+
+  .lux-sanctuary__header {
+    margin-bottom: 1.1rem !important;
+  }
+
+  .lux-sanctuary__crest {
+    width: 64px !important;
+    height: 64px !important;
+    margin-bottom: 0.65rem !important;
+  }
+
+  .lux-sanctuary__deva {
+    font-size: 0.72rem !important;
+  }
+
+  .lux-sanctuary__title {
+    font-size: 1.55rem !important;
+    line-height: 1.12 !important;
+    margin: 0.35rem 0 0.5rem !important;
+  }
+
+  .lux-sanctuary__lead {
+    font-size: 0.86rem !important;
+    line-height: 1.5 !important;
+    margin: 0 auto !important;
+  }
+
+  .lux-sanctuary__channels {
+    gap: 0.7rem !important;
+    margin-top: 1rem !important;
+  }
+
+  .lux-channel {
+    padding: 0.95rem 0.9rem !important;
+    border-radius: 16px !important;
+    gap: 0.35rem !important;
+  }
+
+  .lux-channel__icon {
+    width: 34px !important;
+    height: 34px !important;
+    margin-bottom: 0.15rem !important;
+  }
+
+  .lux-channel h3 {
+    font-size: 1.02rem !important;
+    margin: 0 !important;
+  }
+
+  .lux-channel p {
+    font-size: 0.82rem !important;
+    line-height: 1.45 !important;
+    margin: 0 !important;
+  }
+
+  .lux-channel__action {
+    margin-top: 0.5rem !important;
+  }
+
+  .lux-sanctuary__foot {
+    margin-top: 1rem !important;
+    padding-top: 0.9rem !important;
+    font-size: 0.78rem !important;
+  }
+
+  /* Sanskrit Wisdom Card */
+  .vy-wisdom-card {
+    padding: 1.15rem 1rem !important;
+    border-radius: 18px !important;
+  }
+
+  /* 4. Courses, Gallery, Our Work, Apps, Testimonials, Join Us, About, Donate */
+  .lux-crs-card-grid,
+  .lux-gal-grid {
+    gap: 0.95rem !important;
+  }
+
+  .lux-crs-card,
+  .lux-gal-card,
+  .lux-portal-card,
+  .lux-work-area-card,
+  .noir-bento-card,
+  .noir-suite-card,
+  .vy-don-step-card {
+    border-radius: 16px !important;
+  }
+
+  .lux-crs-card__media {
+    max-height: 175px !important;
+  }
+
+  .lux-crs-card__body {
+    padding: 0.95rem 1rem !important;
+    gap: 0.45rem !important;
+  }
+
+  .lux-gal-card__img {
+    height: 185px !important;
+  }
+
+  .lux-gal-card__cap {
+    padding: 0.8rem 0.95rem !important;
+  }
+
+  .lux-gal-cta {
+    padding: 1.35rem 1.1rem !important;
+    border-radius: 18px !important;
+    gap: 1rem !important;
+  }
+
+  .lux-gal-cta h2 {
+    font-size: 1.25rem !important;
+  }
+
+  /* Testimonials 2-column compact archive grid on phones */
+  .noir-archive__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.7rem !important;
+  }
+
+  /* Donate & Join Us Cards */
+  .vy-don-hero {
+    padding: 0.45rem 0.55rem 0.95rem !important;
+  }
+
+  .vy-don-hero__box {
+    padding: 1.1rem 0.7rem !important;
+    border-radius: 20px !important;
+  }
+
+  .vy-don-hero__grid {
+    gap: 1.1rem !important;
+  }
+
+  .vy-don-console {
+    padding: 1rem 0.85rem !important;
+    border-radius: 18px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .vy-don-console__head {
+    flex-wrap: wrap !important;
+    gap: 0.35rem 0.75rem !important;
+    margin-bottom: 0.75rem !important;
+  }
+
+  .vy-don-console__head span,
+  .vy-don-console__head small {
+    font-size: 0.72rem !important;
+    white-space: nowrap;
+  }
+
+  .vy-don-tabs {
+    gap: 0.4rem !important;
+    padding: 0.35rem !important;
+  }
+
+  .vy-don-tab {
+    padding: 0.55rem 0.45rem !important;
+  }
+
+  .vy-don-tab strong {
+    font-size: 0.82rem !important;
+  }
+
+  .vy-don-tab span {
+    font-size: 0.68rem !important;
+  }
+
+  .vy-join-studio__card,
+  .vy-contact-card,
+  .vy-match-callout__box {
+    padding: 1.15rem 1rem !important;
+    border-radius: 18px !important;
+  }
+
+  .vy-don-mini-stats {
+    gap: 0.5rem !important;
+    padding-top: 1rem !important;
+  }
+
+  .vy-don-mini-stats strong {
+    font-size: 1.15rem !important;
+  }
+
+  .vy-don-mini-stats span {
+    font-size: 0.62rem !important;
+  }
+
+  /* 5. Matching Donations 3-Tab Wizard — Crisp Horizontal Stepper on Mobile */
+  .mwiz-page {
+    padding: 1.25rem 0 2.5rem !important;
+  }
+
+  .mwiz-stepper {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.35rem !important;
+    padding: 0.35rem !important;
+  }
+
+  .mwiz-tab {
+    flex-direction: column !important;
+    gap: 0.3rem !important;
+    padding: 0.55rem 0.35rem !important;
+    font-size: 0.72rem !important;
+    text-align: center !important;
+  }
+
+  .mwiz-card {
+    padding: 1.15rem 0.95rem !important;
+    border-radius: 18px !important;
+  }
+
+  .mwiz-box {
+    padding: 1rem 0.9rem !important;
+  }
+
+  /* 6. Courses Filter Toolbar: Compact 2x2 Grid & Clean Search Input on Mobile */
+  .lux-pill-btn {
+    white-space: nowrap !important;
+    font-size: 0.78rem !important;
+    letter-spacing: 0.04em !important;
+    padding: 0.68rem 1.1rem !important;
+    justify-content: center !important;
+  }
+
+  .lux-crs-toolbar {
+    padding: 0.95rem 0.85rem !important;
+    gap: 0.65rem !important;
+  }
+
+  .lux-crs-search input {
+    padding: 0.65rem 0.95rem !important;
+    font-size: 0.92rem !important;
+  }
+
+  .lux-crs-filters {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+
+  .lux-crs-filters select {
+    padding: 0.55rem 0.65rem !important;
+    font-size: 0.88rem !important;
+  }
+
+  .lux-crs-meta {
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+  }
+
+  /* 7. Apps Store Pills: Identical Side-by-Side Sizing on Mobile */
+  .noir-apps-hero__stores {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.6rem !important;
+    width: 100% !important;
+  }
+
+  .noir-store-pill {
+    width: 100% !important;
+    height: 52px !important;
+    padding: 0.35rem 0.5rem !important;
+  }
+
+  .noir-store-pill img {
+    width: 100% !important;
+    max-width: 126px !important;
+    height: 36px !important;
+  }
+
+  /* 8. Join Us Pathway Tabs (2x2 Grid), Form Footer & Contact Card */
+  .vy-path-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+
+  .vy-path-tab {
+    padding: 0.65rem 0.7rem !important;
+    font-size: 0.84rem !important;
+    border-radius: 14px !important;
+    justify-content: flex-start !important;
+  }
+
+  .vy-form__foot {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.65rem !important;
+    padding-bottom: 0.5rem !important;
+  }
+
+  .vy-form__foot .vy-btn {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  .vy-form__foot .vy-link-inline {
+    text-align: center !important;
+    font-size: 0.84rem !important;
+    padding-right: 2.5rem;
+  }
+
+  .vy-contact-card {
+    padding: 1.25rem 1.05rem !important;
+  }
+
+  .vy-contact-card h3 {
+    font-size: 1.25rem !important;
+    margin-bottom: 0.9rem !important;
+  }
+
+  .vy-contact-pills {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+  }
+
+  .vy-contact-pill {
+    font-size: 0.8rem !important;
+    padding: 0.45rem 0.8rem !important;
+  }
+
+  /* 9. Donate Console Amounts Grid — Clean 3+2 / Balanced Pills */
+  .vy-don-amounts {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.45rem !important;
+  }
+
+  .vy-don-amounts button {
+    padding: 0.55rem 0.35rem !important;
+    font-size: 0.9rem !important;
+  }
+}

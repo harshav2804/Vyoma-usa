@@ -1,0 +1,9 @@
+{
+  "name": "Vyoma USA — Vyoma Sanskrit E-Learning Inc.",
+  "short_name": "Vyoma USA",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0F62B3",
+  "icons": [{ "src": "/assets/images/vyoma-logo-640.png", "sizes": "640x311", "type": "image/png" }]
+}

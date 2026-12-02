@@ -1,0 +1,407 @@
+/* =========================================================
+   Progressive enhancement for larger screens (mobile-first base in public.css)
+   ========================================================= */
+
+@media (min-width: 640px) {
+  .hero__label {
+    letter-spacing: 0.18em;
+  }
+
+  .hero__label-rule {
+    display: block;
+  }
+
+  .mode {
+    min-height: 15rem;
+  }
+
+  .mode__title {
+    margin-top: 2.5rem;
+  }
+
+  .hero__actions,
+  .final-cta__actions {
+    flex-direction: row;
+    justify-content: center;
+    width: auto;
+    max-width: none;
+  }
+
+  .credentials {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 2rem;
+  }
+
+  .stats__row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stats__row .stat:nth-child(odd) {
+    border-right: 1px solid var(--rule);
+  }
+
+  .modes {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .mode--feature,
+  .mode--wide {
+    grid-column: span 2;
+  }
+
+  .contact-form {
+    padding: 2.5rem;
+  }
+
+  .contact-form__row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .site-footer__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .site-footer__bar-inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .give__img--inset {
+    width: 30%;
+  }
+}
+
+@media (min-width: 960px) {
+  :root {
+    --header-h: 88px;
+  }
+
+  /* Desktop navigation */
+  .site-header__toggle {
+    display: none;
+  }
+
+  .site-header__brand img {
+    width: 132px;
+  }
+
+  .site-header.is-scrolled .site-header__brand img {
+    width: 112px;
+  }
+
+  .site-header.is-scrolled .site-header__inner {
+    height: 70px;
+  }
+
+  .primary-nav {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 2rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    overflow: visible;
+  }
+
+  .primary-nav__list {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .primary-nav__list li + li {
+    border: 0;
+  }
+
+  .primary-nav__link {
+    position: relative;
+    padding: 0.5rem 0.8rem;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: #fcfcfc;
+    transition: color 0.2s var(--ease);
+  }
+
+  .primary-nav__link::after {
+    content: '';
+    position: absolute;
+    left: 0.8rem;
+    right: 0.8rem;
+    bottom: 0.15rem;
+    height: 2px;
+    background: #ffffff;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s var(--ease);
+  }
+
+  .primary-nav__link:hover,
+  .primary-nav__link.is-active {
+    color: #ffffff;
+  }
+
+  .primary-nav__link:hover::after,
+  .primary-nav__link.is-active::after {
+    transform: scaleX(1);
+  }
+
+  .primary-nav__donate {
+    align-self: auto;
+    --btn-pad-y: 0.7rem;
+    --btn-pad-x: 1.4rem;
+  }
+
+  /* Hero palm-leaf composition becomes one horizontal leaf */
+  .leaf {
+    grid-template-columns: 1.15fr 1fr 1.15fr;
+    height: clamp(320px, 27vw, 380px);
+    border-radius: 28px;
+  }
+
+  .leaf__panel {
+    min-height: 0;
+  }
+
+  .leaf__panel--triad {
+    padding: 2rem 2.5rem;
+  }
+
+  .leaf__panel--today .leaf__tag,
+  .leaf__tag {
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    bottom: 1.4rem;
+    max-width: 70%;
+  }
+
+  /* Binding holes on the seams — the string that ties heritage to today */
+  .leaf__hole {
+    display: block;
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    border-radius: 50%;
+    background: var(--sky-tint);
+    box-shadow: 0 0 0 3px var(--amber), inset 0 2px 4px rgba(9, 59, 107, 0.4);
+  }
+
+  .leaf__hole--a {
+    left: calc(100% * 1.15 / 3.3);
+  }
+
+  .leaf__hole--b {
+    left: calc(100% * 2.15 / 3.3);
+  }
+
+  .hero__facts {
+    margin-top: -2.25rem;
+  }
+
+  .hero__fact {
+    padding: 1.1rem 1rem;
+  }
+
+  /* The hero pairs a quiet editorial introduction with a full-height image. */
+  .hero__layout {
+    display: grid;
+    grid-template-columns: minmax(440px, 0.9fr) minmax(0, 1.1fr);
+    min-height: clamp(610px, calc(100svh - 170px), 760px);
+    max-width: 1680px;
+    margin-inline: auto;
+  }
+
+  .hero__copy {
+    justify-content: center;
+    padding: 3rem clamp(2.5rem, 5.3vw, 6rem) 3rem max(var(--gutter), calc((100vw - var(--container)) / 2));
+  }
+
+  .hero__title { font-size: clamp(3.4rem, 5.25vw, 5.6rem); }
+  .hero__lead { margin-top: 1.5rem; }
+
+  .hero__actions {
+    justify-content: flex-start;
+    width: auto;
+    max-width: none;
+    margin-top: 1.8rem;
+  }
+
+  .hero__visual { min-height: 100%; }
+  .hero__devanagari { right: 10%; top: 7%; font-size: clamp(7rem, 10vw, 11rem); }
+  .hero__inset { display: block; width: clamp(12rem, 16vw, 15rem); right: clamp(2rem, 5vw, 5rem); bottom: 3rem; }
+  .hero__image-caption { left: clamp(2rem, 5vw, 5rem); bottom: 3.5rem; }
+  .hero__base { flex-direction: row; align-items: center; justify-content: space-between; padding-block: 1rem; }
+  .hero__base-note { margin-right: auto; }
+  .hero__facts { max-width: 43rem; margin: 0; }
+  .hero__fact { padding: 0.6rem 0.9rem; }
+  .hero__fact + .hero__fact { padding-left: 0.9rem; }
+
+  /* About */
+  .about__grid {
+    grid-template-columns: 1fr 1.05fr;
+    gap: clamp(3rem, 6vw, 6rem);
+    align-items: center;
+  }
+
+  .about__media {
+    padding: 0 3.5rem 4rem 0;
+  }
+
+  /* Mission */
+  .mission__inner {
+    grid-template-columns: 14rem 1fr;
+    gap: 3rem;
+    align-items: start;
+  }
+
+  .mission__dev {
+    font-size: 1.35rem;
+  }
+
+  /* Stats */
+  .stats__row {
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 0;
+  }
+
+  .stats__row .stat {
+    border-bottom: 0;
+    border-right: 1px solid var(--rule);
+    padding-block: 3rem;
+  }
+
+  .stats__row .stat:last-child {
+    border-right: 0;
+  }
+
+  .stats__row {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  /* Learning bento */
+  .learning__head {
+    grid-template-columns: 1.1fr 1fr;
+    gap: 4rem;
+    align-items: end;
+  }
+
+  .learning__intro {
+    padding-bottom: 1.9rem;
+  }
+
+  .modes {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .mode--feature {
+    grid-column: span 2;
+    grid-row: span 1;
+    min-height: 19rem;
+  }
+
+  .mode--wide {
+    grid-column: span 2;
+  }
+
+  /* Support */
+  .give {
+    grid-template-columns: 0.9fr 1.1fr;
+  }
+
+  .give__media {
+    min-height: 100%;
+  }
+
+  .give__img--inset {
+    inset: auto -2.5rem 3rem auto;
+    width: 34%;
+  }
+
+  .give__content {
+    gap: 2.5rem;
+    padding: var(--section-y) var(--gutter) var(--section-y) clamp(4rem, 7vw, 6.5rem);
+    max-width: 50rem;
+  }
+
+  .give .h2 {
+    font-size: clamp(2rem, 1.3rem + 1.8vw, 2.75rem);
+  }
+
+  /* Projects */
+  .projects__grid {
+    grid-template-columns: 1fr 1.1fr;
+    gap: clamp(3rem, 6vw, 6rem);
+    align-items: start;
+  }
+
+  .projects__intro {
+    position: sticky;
+    top: calc(var(--header-h) + 2rem);
+  }
+
+  .req-list {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  /* Ecosystem */
+  .destinations {
+    grid-template-columns: 1.35fr 1fr 1fr;
+  }
+
+  .destination--sfh .destination__preview {
+    aspect-ratio: 16 / 11;
+  }
+
+  /* Membership */
+  .membership__grid {
+    grid-template-columns: 0.8fr 1.2fr;
+    gap: clamp(3rem, 7vw, 7rem);
+  }
+
+  .membership__fee {
+    padding: 4rem 2rem;
+  }
+
+  /* Contact */
+  .contact__grid {
+    grid-template-columns: 0.9fr 1.1fr;
+    gap: clamp(3rem, 6vw, 6rem);
+    align-items: start;
+  }
+
+  /* Footer */
+  .site-footer__grid {
+    grid-template-columns: 1.6fr 1fr 1fr 1.2fr;
+    gap: 3rem;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 959px) {
+  .hero__actions { flex-direction: row; justify-content: flex-start; width: auto; max-width: none; }
+  .hero__inset { display: block; }
+}
+
+@media (min-width: 1200px) {
+  .give__content {
+    padding-right: max(var(--gutter), calc((100vw - var(--container)) / 2));
+  }
+
+  .give__actions {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 2rem;
+  }
+
+  .give__actions .zelle,
+  .give__actions .give__trust {
+    grid-column: 1 / -1;
+  }
+}

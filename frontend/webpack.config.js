@@ -1,0 +1,66 @@
+const path = require('path');
+const webpack = require('webpack');
+const HtmlWebpackPlugin = require('html-webpack-plugin');
+const MiniCssExtractPlugin = require('mini-css-extract-plugin');
+const CopyWebpackPlugin = require('copy-webpack-plugin');
+
+module.exports = (env, argv) => {
+  const isProd = argv.mode === 'production';
+
+  return {
+    entry: './src/index.js',
+    output: {
+      path: path.resolve(__dirname, 'build'),
+      filename: isProd ? 'static/js/[name].[contenthash:8].js' : 'static/js/[name].js',
+      publicPath: '/',
+      clean: true,
+    },
+    resolve: { extensions: ['.js', '.jsx'] },
+    module: {
+      rules: [
+        {
+          test: /\.jsx?$/,
+          exclude: /node_modules/,
+          use: {
+            loader: 'babel-loader',
+            options: {
+              presets: [
+                ['@babel/preset-env', { targets: 'defaults' }],
+                ['@babel/preset-react', { runtime: 'automatic' }],
+              ],
+            },
+          },
+        },
+        {
+          test: /\.css$/,
+          use: [isProd ? MiniCssExtractPlugin.loader : 'style-loader', 'css-loader'],
+        },
+      ],
+    },
+    plugins: [
+      new HtmlWebpackPlugin({ template: './public/index.html', inject: 'body' }),
+      new CopyWebpackPlugin({
+        patterns: [
+          {
+            from: 'public',
+            globOptions: { ignore: ['**/index.html', '**/.gitkeep'] },
+            noErrorOnMissing: true,
+          },
+        ],
+      }),
+      new webpack.DefinePlugin({
+        'process.env.CONTACT_ENDPOINT': JSON.stringify(process.env.CONTACT_ENDPOINT || ''),
+        'process.env.REACT_APP_API_URL': JSON.stringify(process.env.REACT_APP_API_URL || ''),
+      }),
+      ...(isProd ? [new MiniCssExtractPlugin({ filename: 'static/css/[name].[contenthash:8].css' })] : []),
+    ],
+    devServer: {
+      static: { directory: path.resolve(__dirname, 'public') },
+      historyApiFallback: true,
+      port: 3000,
+      open: false,
+    },
+    devtool: isProd ? false : 'eval-cheap-module-source-map',
+    performance: { hints: false },
+  };
+};

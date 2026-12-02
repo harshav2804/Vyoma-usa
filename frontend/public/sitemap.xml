@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://vyomausa.org/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url><loc>https://vyomausa.org/about</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vyomausa.org/about/mission</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://vyomausa.org/about/leadership</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://vyomausa.org/about/governance</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://vyomausa.org/our-work</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vyomausa.org/our-work/education</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://vyomausa.org/our-work/technology</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://vyomausa.org/our-work/research</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://vyomausa.org/our-work/outreach</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://vyomausa.org/learning</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://vyomausa.org/impact</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://vyomausa.org/community</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://vyomausa.org/membership</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://vyomausa.org/volunteer</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://vyomausa.org/partners</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://vyomausa.org/news</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://vyomausa.org/events</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://vyomausa.org/gallery</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://vyomausa.org/donate</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://vyomausa.org/contact</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
+</urlset>

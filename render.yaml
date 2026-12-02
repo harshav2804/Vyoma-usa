@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: vyoma-usa
+    runtime: node
+    plan: free
+    buildCommand: npm --prefix backend install && npm --prefix frontend install && npm --prefix frontend run build
+    startCommand: npm --prefix backend start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: EDMINGLE_BASE_URL
+        value: https://vyoma-api.edmingle.com/nuSource/api/v1
+      - key: EDMINGLE_API_KEY
+        sync: false
+      - key: EDMINGLE_ORG_ID
+        value: "683"
+      - key: EDMINGLE_INSTITUTE_ID
+        value: "483"
+      - key: EDMINGLE_USERNAME
+        sync: false
+      - key: EDMINGLE_PASSWORD
+        sync: false
+
