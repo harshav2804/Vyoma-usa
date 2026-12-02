@@ -660,13 +660,10 @@ body.no-scroll {
     object-position: center top !important;
   }
 
+  .lux-founder-card__role-pill,
   .lux-founder-card__role,
   .lux-founder-card__badge {
-    position: static !important;
-    display: inline-block !important;
-    margin-bottom: 0.3rem !important;
-    font-size: 0.66rem !important;
-    padding: 0.18rem 0.55rem !important;
+    display: none !important;
   }
 
   .lux-founder-card__body {
@@ -786,7 +783,17 @@ body.no-scroll {
   }
 
   .lux-crs-card__media {
-    max-height: 175px !important;
+    width: 100% !important;
+    aspect-ratio: 16 / 9 !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  .lux-crs-card__media img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    display: block !important;
   }
 
   .lux-crs-card__body {
