@@ -4,7 +4,7 @@ let dbConnected = false;
 let lastDbError = '';
 
 async function connectDatabase() {
-  const uri = (process.env.MONGODB_URI || '').trim();
+  const uri = (process.env.MONGODB_URI || '').trim().replace(/^["']|["']$/g, '');
   if (!uri) {
     lastDbError = 'MONGODB_URI env var is missing or empty';
     console.log('[DB] MONGODB_URI is empty — running in Local JSON fallback mode until MongoDB Atlas is connected.');
@@ -15,6 +15,7 @@ async function connectDatabase() {
   try {
     await mongoose.connect(uri, {
       serverSelectionTimeoutMS: 20000,
+      family: 4,
     });
     dbConnected = true;
     lastDbError = '';

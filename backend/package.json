@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Vyoma Sanskrit E-Learning Inc. CMS & Admin API (Express + MongoDB Atlas)",
   "main": "src/server.js",
+  "engines": {
+    "node": "20.x"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js"
