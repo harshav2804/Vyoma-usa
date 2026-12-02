@@ -4,7 +4,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
-const { isDbConnected } = require('../config/database');
+const { isDbConnected, getLastDbError } = require('../config/database');
 const SiteContent = require('../models/SiteContent');
 const AdminUser = require('../models/AdminUser');
 const Submission = require('../models/Submission');
@@ -160,10 +160,12 @@ async function getOrInitAdmin() {
 
 // Health check
 router.get('/health', (_req, res) => {
+  const connected = isDbConnected();
   res.json({
     ok: true,
     service: 'vyoma-usa-backend',
-    database: isDbConnected() ? 'mongodb-atlas' : 'local-fallback',
+    database: connected ? 'mongodb-atlas' : 'local-fallback',
+    ...(connected ? {} : { dbError: getLastDbError() || undefined }),
     timestamp: new Date().toISOString(),
   });
 });
