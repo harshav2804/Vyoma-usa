@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '../../components/common/Button';
 import Icon from '../../components/common/Icon';
 import Hero from '../../components/public/Hero';
@@ -747,7 +747,16 @@ const HERITAGE_TRIAD = [
 
 function VyomaVerticalPillar() {
   const [verseIdx, setVerseIdx] = useState(0);
+  const [paused, setPaused] = useState(false);
   const verse = SANSKRIT_VERSES[verseIdx];
+
+  useEffect(() => {
+    if (paused) return undefined;
+    const timer = setInterval(() => {
+      setVerseIdx((i) => (i + 1) % SANSKRIT_VERSES.length);
+    }, 6500);
+    return () => clearInterval(timer);
+  }, [paused]);
 
   return (
     <section className="vy-vert section" id="vyoma-ethos" aria-labelledby="vyoma-wisdom-title">
@@ -766,38 +775,50 @@ function VyomaVerticalPillar() {
         {/* Interactive Sanskrit Wisdom + Heritage Triad */}
         <div className="vy-vert__main">
           <BlurReveal className="vy-wisdom-card">
-            <div className="vy-wisdom-card__top">
-              <p className="vy-join-kicker" id="vyoma-wisdom-title">
-                <span className="vy-join-kicker__bar" aria-hidden="true" />
-                <span>Subhāṣitam · Living Sanskrit Wisdom</span>
-              </p>
-              <div className="vy-wisdom-card__nav">
-                <span className="vy-wisdom-card__count">
-                  0{verseIdx + 1} / 0{SANSKRIT_VERSES.length}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Previous Sanskrit verse"
-                  onClick={() => setVerseIdx((i) => (i - 1 + SANSKRIT_VERSES.length) % SANSKRIT_VERSES.length)}
-                >
-                  ‹
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next Sanskrit verse"
-                  onClick={() => setVerseIdx((i) => (i + 1) % SANSKRIT_VERSES.length)}
-                >
-                  ›
-                </button>
+            <div
+              className="vy-wisdom-card__inner"
+              onMouseEnter={() => setPaused(true)}
+              onMouseLeave={() => setPaused(false)}
+              onFocus={() => setPaused(true)}
+              onBlur={() => setPaused(false)}
+            >
+              <div className="vy-wisdom-card__top">
+                <p className="vy-join-kicker" id="vyoma-wisdom-title">
+                  <span className="vy-join-kicker__bar" aria-hidden="true" />
+                  <span>Subhāṣitam · Living Sanskrit Wisdom</span>
+                </p>
+                <div className="vy-wisdom-card__nav">
+                  <span className="vy-wisdom-card__count">
+                    0{verseIdx + 1} / 0{SANSKRIT_VERSES.length}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Previous Sanskrit verse"
+                    onClick={() => setVerseIdx((i) => (i - 1 + SANSKRIT_VERSES.length) % SANSKRIT_VERSES.length)}
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next Sanskrit verse"
+                    onClick={() => setVerseIdx((i) => (i + 1) % SANSKRIT_VERSES.length)}
+                  >
+                    ›
+                  </button>
+                </div>
+              </div>
+
+              <blockquote className="vy-wisdom-card__quote vy-wisdom-card__quote--anim" key={verseIdx}>
+                <p className="vy-wisdom-card__dev" lang="sa">{verse.dev}</p>
+                <p className="vy-wisdom-card__iast">{verse.iast}</p>
+                <p className="vy-wisdom-card__meaning">“{verse.meaning}”</p>
+                <footer>— {verse.source}</footer>
+              </blockquote>
+
+              <div className="vy-wisdom-card__timer" aria-hidden="true">
+                <span key={verseIdx} className={paused ? 'is-paused' : ''} />
               </div>
             </div>
-
-            <blockquote className="vy-wisdom-card__quote rb-fade-swap" key={verseIdx}>
-              <p className="vy-wisdom-card__dev" lang="sa">{verse.dev}</p>
-              <p className="vy-wisdom-card__iast">{verse.iast}</p>
-              <p className="vy-wisdom-card__meaning">“{verse.meaning}”</p>
-              <footer>— {verse.source}</footer>
-            </blockquote>
           </BlurReveal>
 
           <div className="vy-triad-row">

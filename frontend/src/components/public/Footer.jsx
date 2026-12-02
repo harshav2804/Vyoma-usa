@@ -44,7 +44,7 @@ export default function Footer() {
       <div className="container lux-footer__main">
         <div className="lux-footer__brand">
           <a href="/" className="site-footer__logo" aria-label="Vyoma USA home">
-            <Logo width={154} />
+            <Logo width={154} transparent />
           </a>
           <p>
             {ORG.legalName} is a non-profit, non-religious, and non-political educational organization committed to

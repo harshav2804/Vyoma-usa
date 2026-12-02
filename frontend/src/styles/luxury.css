@@ -8547,6 +8547,42 @@ body {
   }
 }
 
+/* Smooth staggered verse-change transition */
+.vy-wisdom-card__quote--anim > * {
+  opacity: 0;
+  animation: vyWisdomLineIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vy-wisdom-card__quote--anim .vy-wisdom-card__dev {
+  animation-delay: 0.04s;
+}
+
+.vy-wisdom-card__quote--anim .vy-wisdom-card__iast {
+  animation-delay: 0.14s;
+}
+
+.vy-wisdom-card__quote--anim .vy-wisdom-card__meaning {
+  animation-delay: 0.24s;
+}
+
+.vy-wisdom-card__quote--anim footer {
+  animation-delay: 0.34s;
+}
+
+@keyframes vyWisdomLineIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
 .vy-triad-tilt,
 .vy-triad-tilt .rb-tilt__inner {
   width: 100%;

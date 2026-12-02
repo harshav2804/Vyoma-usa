@@ -674,8 +674,8 @@
 }
 
 .site-footer__logo img {
-  filter: grayscale(1) invert(1) brightness(1.6);
-  mix-blend-mode: screen;
+  filter: brightness(0) invert(1);
+  mix-blend-mode: normal;
 }
 
 .site-footer__identity>p {
