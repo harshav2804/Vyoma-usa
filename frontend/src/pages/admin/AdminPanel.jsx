@@ -822,12 +822,12 @@ export default function AdminPanel() {
   const [pwdOtpSent, setPwdOtpSent] = useState(false);
   const [pwdBusy, setPwdBusy] = useState(false);
   const [pwdMsg, setPwdMsg] = useState('');
-  // Change Primary Login Email (OTP Verified)
-  const [nextPrimaryEmail, setNextPrimaryEmail] = useState('');
-  const [emailOtp, setEmailOtp] = useState('');
-  const [emailOtpSent, setEmailOtpSent] = useState(false);
-  const [emailBusy, setEmailBusy] = useState(false);
-  const [emailMsg, setEmailMsg] = useState('');
+  // OTP-Protected View Saved Admin Password Vault
+  const [revealOtp, setRevealOtp] = useState('');
+  const [revealOtpSent, setRevealOtpSent] = useState(false);
+  const [revealBusy, setRevealBusy] = useState(false);
+  const [revealMsg, setRevealMsg] = useState('');
+  const [revealedPassword, setRevealedPassword] = useState('');
   const [sessionMinsLeft, setSessionMinsLeft] = useState(60);
   const importRef = useRef(null);
 
@@ -4014,120 +4014,131 @@ export default function AdminPanel() {
                 )}
               </div>
 
-              {/* Card 2: Single Primary Authorized Login Email (OTP Verified Change) */}
+              {/* Card 2: OTP-Protected View Saved Admin Password Vault */}
               <div className="as-card">
                 <div className="as-card__head">
                   <div>
-                    <h2>Primary Authorized Login Email (Single Email Only)</h2>
+                    <h2>View Saved Admin Password (OTP Verification Required)</h2>
                     <p className="as-muted" style={{ margin: '0.2rem 0 0', fontSize: '0.84rem' }}>
-                      Only <strong>one</strong> primary email can sign into <code>/vyomaadmin</code> and receive OTP codes.
-                      Changing it requires a fresh 6-digit Security OTP sent to your <strong>current</strong> email.
+                      Your password is stored encrypted (AES-256-GCM). To view the current saved password, verify a fresh{' '}
+                      <strong>6-digit OTP sent to {secProfile.maskedEmail}</strong>.
                     </p>
                   </div>
-                  <span className={`as-mode-tag${secProfile.smtpReady ? ' is-live' : ''}`}>
-                    {secProfile.smtpReady ? '● SMTP Verified' : '○ SMTP Offline'}
-                  </span>
+                  <span className="as-mode-tag is-live">● OTP Protected</span>
                 </div>
 
-                <div className="as-compact-card" style={{ marginBottom: '1rem' }}>
-                  <div className="as-compact-row">
-                    <div className="as-compact-row__info">
-                      <strong>{secProfile.primaryEmail}</strong>
-                      <span>Active Primary Admin Email · Exclusive Login &amp; OTP Inbox</span>
-                    </div>
-                    <span className="as-mode-tag is-live">Active</span>
-                  </div>
-                </div>
-
-                <div className="as-inline-add" style={{ marginBottom: '0.85rem' }}>
-                  <input
-                    type="email"
-                    className="as-input"
-                    placeholder="Enter new primary login email (only if you want to switch)"
-                    value={nextPrimaryEmail}
-                    onChange={(e) => {
-                      setNextPrimaryEmail(e.target.value);
-                      if (emailOtpSent) {
-                        setEmailOtpSent(false);
-                        setEmailOtp('');
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="as-btn as-btn--soft"
-                    disabled={emailBusy}
-                    onClick={async () => {
-                      const clean = nextPrimaryEmail.trim().toLowerCase();
-                      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-                        setEmailMsg('Enter a valid new email address.');
-                        return;
-                      }
-                      setEmailBusy(true);
-                      setEmailMsg('');
-                      try {
-                        const res = await cmsApi.requestSecurityOtp('change-email', clean);
-                        setEmailOtpSent(true);
-                        setEmailOtp('');
-                        setEmailMsg(res?.message || `6-digit Security OTP sent to ${secProfile.maskedEmail}.`);
-                      } catch (err) {
-                        setEmailMsg(err?.message || 'Could not send Security OTP.');
-                      } finally {
-                        setEmailBusy(false);
-                      }
-                    }}
+                {revealedPassword ? (
+                  <div
+                    className="as-compact-card"
+                    style={{ background: '#F5FAFF', borderColor: 'rgba(7,86,166,0.28)', marginBottom: '0.5rem' }}
                   >
-                    {emailBusy ? 'Sending OTP…' : emailOtpSent ? 'Resend OTP' : 'Send OTP to Current Email'}
-                  </button>
-                </div>
-
-                {emailOtpSent && (
-                  <div className="as-inline-add" style={{ marginBottom: '0.5rem' }}>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      className="as-input"
-                      placeholder={`Enter 6-digit OTP sent to ${secProfile.maskedEmail}`}
-                      value={emailOtp}
-                      onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    />
-                    <button
-                      type="button"
-                      className="as-btn as-btn--primary"
-                      disabled={emailBusy || emailOtp.length !== 6}
-                      onClick={async () => {
-                        setEmailBusy(true);
-                        setEmailMsg('');
-                        try {
-                          const clean = nextPrimaryEmail.trim().toLowerCase();
-                          const res = await cmsApi.changePrimaryEmailWithOtp(clean, emailOtp);
-                          if (res?.token) setAuthToken(res.token);
-                          setSecProfile((p) => ({
-                            ...p,
-                            primaryEmail: res.primaryEmail || clean,
-                            maskedEmail: res.maskedEmail || p.maskedEmail,
-                          }));
-                          setNextPrimaryEmail('');
-                          setEmailOtp('');
-                          setEmailOtpSent(false);
-                          setEmailMsg(res?.message || `Primary login email changed to ${clean}.`);
-                          flash(`Primary login email changed to ${clean}!`);
-                        } catch (err) {
-                          setEmailMsg(err?.message || 'Could not change login email.');
-                        } finally {
-                          setEmailBusy(false);
-                        }
-                      }}
-                    >
-                      {emailBusy ? 'Updating…' : 'Verify OTP & Change Email'}
-                    </button>
+                    <div className="as-compact-row">
+                      <div className="as-compact-row__info">
+                        <span style={{ fontSize: '0.78rem', color: '#4a6b8a' }}>
+                          Current Admin Password (auto-hides in 60s)
+                        </span>
+                        <strong style={{ fontFamily: 'monospace', fontSize: '1.08rem', letterSpacing: '0.04em' }}>
+                          {revealedPassword}
+                        </strong>
+                      </div>
+                      <div className="as-row-actions">
+                        <button
+                          type="button"
+                          className="as-btn as-btn--soft"
+                          onClick={() => {
+                            if (navigator.clipboard) navigator.clipboard.writeText(revealedPassword).catch(() => {});
+                            flash('Password copied to clipboard.');
+                          }}
+                        >
+                          Copy
+                        </button>
+                        <button
+                          type="button"
+                          className="as-btn as-btn--ghost"
+                          onClick={() => {
+                            setRevealedPassword('');
+                            setRevealMsg('Password hidden.');
+                          }}
+                        >
+                          Hide Password
+                        </button>
+                      </div>
+                    </div>
                   </div>
+                ) : (
+                  <>
+                    <div className="as-inline-btns" style={{ marginBottom: revealOtpSent ? '0.85rem' : 0 }}>
+                      <button
+                        type="button"
+                        className="as-btn as-btn--soft"
+                        disabled={revealBusy}
+                        onClick={async () => {
+                          setRevealBusy(true);
+                          setRevealMsg('');
+                          try {
+                            const res = await cmsApi.requestSecurityOtp('view-password');
+                            setRevealOtpSent(true);
+                            setRevealOtp('');
+                            setRevealMsg(res?.message || `6-digit Security OTP sent to ${secProfile.maskedEmail}.`);
+                          } catch (err) {
+                            setRevealMsg(err?.message || 'Could not send OTP.');
+                          } finally {
+                            setRevealBusy(false);
+                          }
+                        }}
+                      >
+                        {revealBusy
+                          ? 'Sending OTP…'
+                          : revealOtpSent
+                            ? 'Resend 6-Digit OTP'
+                            : 'Send 6-Digit OTP to View Password'}
+                      </button>
+                    </div>
+
+                    {revealOtpSent && (
+                      <div className="as-inline-add" style={{ marginBottom: '0.5rem' }}>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          className="as-input"
+                          placeholder={`Enter 6-digit OTP sent to ${secProfile.maskedEmail}`}
+                          value={revealOtp}
+                          onChange={(e) => setRevealOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        />
+                        <button
+                          type="button"
+                          className="as-btn as-btn--primary"
+                          disabled={revealBusy || revealOtp.length !== 6}
+                          onClick={async () => {
+                            setRevealBusy(true);
+                            setRevealMsg('');
+                            try {
+                              const res = await cmsApi.revealAdminPasswordWithOtp(revealOtp);
+                              if (res?.password) {
+                                setRevealedPassword(res.password);
+                                setRevealOtp('');
+                                setRevealOtpSent(false);
+                                setRevealMsg('OTP verified! Password revealed below (auto-hides in 60 seconds).');
+                                setTimeout(() => setRevealedPassword(''), 60000);
+                              }
+                            } catch (err) {
+                              setRevealMsg(err?.message || 'Incorrect or expired OTP.');
+                            } finally {
+                              setRevealBusy(false);
+                            }
+                          }}
+                        >
+                          {revealBusy ? 'Verifying…' : 'Verify OTP & View Password'}
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
 
-                {emailMsg && (
+                {revealMsg && (
                   <p style={{ margin: '0.6rem 0 0', fontSize: '0.85rem', fontWeight: 700, color: '#0756A6' }}>
-                    {emailMsg}
+                    {revealMsg}
                   </p>
                 )}
               </div>

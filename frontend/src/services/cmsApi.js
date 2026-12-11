@@ -104,6 +104,11 @@ export const cmsApi = {
       method: 'POST',
       body: JSON.stringify({ newPassword, otp }),
     }),
+  revealAdminPasswordWithOtp: (otp) =>
+    apiRequest('/auth/security/reveal-password', {
+      method: 'POST',
+      body: JSON.stringify({ otp }),
+    }),
   changePrimaryEmailWithOtp: (newEmail, otp) =>
     apiRequest('/auth/security/change-email', {
       method: 'POST',

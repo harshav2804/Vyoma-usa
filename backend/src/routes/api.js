@@ -367,12 +367,39 @@ router.get('/auth/allowed-emails', authenticate, async (_req, res) => {
   }
 });
 
-// Protected: Request a fresh 6-digit Security OTP to change Password OR Primary Login Email
+// AES-256-GCM encrypted password vault (only decrypted after fresh 6-digit Security OTP verification)
+function getVaultKey() {
+  const secret = process.env.JWT_SECRET || 'vyoma-usa-super-secret-jwt-key-change-in-production';
+  return crypto.createHash('sha256').update(`vyoma-vault:${secret}`).digest();
+}
+
+function encryptVaultPassword(plain) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getVaultKey(), iv);
+  const enc = Buffer.concat([cipher.update(String(plain), 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('hex')}:${tag.toString('hex')}:${enc.toString('hex')}`;
+}
+
+function decryptVaultPassword(packed) {
+  try {
+    const [ivHex, tagHex, encHex] = String(packed || '').split(':');
+    if (!ivHex || !tagHex || !encHex) return '';
+    const decipher = crypto.createDecipheriv('aes-256-gcm', getVaultKey(), Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    const dec = Buffer.concat([decipher.update(Buffer.from(encHex, 'hex')), decipher.final()]);
+    return dec.toString('utf8');
+  } catch {
+    return '';
+  }
+}
+
+// Protected: Request a fresh 6-digit Security OTP to change Password OR reveal current Password
 router.post('/auth/security-otp/request', authenticate, async (req, res) => {
   try {
     const purpose = String(req.body?.purpose || '').trim();
     const newEmail = String(req.body?.newEmail || '').trim().toLowerCase();
-    if (!['change-password', 'change-email'].includes(purpose)) {
+    if (!['change-password', 'change-email', 'view-password'].includes(purpose)) {
       return res.status(400).json({ ok: false, message: 'Invalid security verification purpose.' });
     }
     if (purpose === 'change-email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
@@ -396,11 +423,15 @@ router.post('/auth/security-otp/request', authenticate, async (req, res) => {
     const subjectTitle =
       purpose === 'change-password'
         ? 'OTP to Set / Change Admin Password'
-        : 'OTP to Change Primary Login Email';
+        : purpose === 'view-password'
+          ? 'OTP to Reveal Saved Admin Password'
+          : 'OTP to Change Primary Login Email';
     const detailText =
       purpose === 'change-password'
         ? `A request was made in Vyoma USA Admin Dashboard to set or update the Admin Login Password for <strong>${primaryEmail}</strong>.`
-        : `A request was made in Vyoma USA Admin Dashboard to change the single authorized Admin Login Email from <strong>${primaryEmail}</strong> to <strong>${newEmail}</strong>.`;
+        : purpose === 'view-password'
+          ? `A request was made in Vyoma USA Admin Dashboard to <strong>view the saved Admin Login Password</strong> for <strong>${primaryEmail}</strong>. If you did not request this, ignore this email.`
+          : `A request was made in Vyoma USA Admin Dashboard to change the single authorized Admin Login Email from <strong>${primaryEmail}</strong> to <strong>${newEmail}</strong>.`;
 
     const delivery = await sendAdminOtpEmail(primaryEmail, code, subjectTitle, detailText);
     const maskedInbox = maskSupportEmail(delivery.deliveredTo);
@@ -453,8 +484,10 @@ router.post('/auth/security/set-password', authenticate, async (req, res) => {
     const { primaryEmail, tokenVersion } = await getPrimaryAdminRecord();
     const nextVersion = tokenVersion + 1;
     const passwordHash = await bcrypt.hash(newPassword, 12);
+    const passwordVaultEnc = encryptVaultPassword(newPassword);
     await saveAdminFields({
       passwordHash,
+      passwordVaultEnc,
       passwordLoginEnabled: true,
       tokenVersion: nextVersion,
     });
@@ -465,10 +498,53 @@ router.post('/auth/security/set-password', authenticate, async (req, res) => {
       ok: true,
       token: freshToken,
       passwordLoginEnabled: true,
-      message: 'Admin password saved! You can now sign in with Password + OTP (or Email + OTP). All other sessions have been signed out.',
+      message: 'Admin password saved! You can now sign in with Email + Password (or Email + OTP). All other sessions have been signed out.',
     });
   } catch (err) {
     return res.status(500).json({ ok: false, message: err.message || 'Failed to update admin password.' });
+  }
+});
+
+// Protected: Verify Fresh 6-Digit Security OTP & Reveal Saved Admin Password
+router.post('/auth/security/reveal-password', authenticate, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const code = String(req.body?.otp || '').replace(/[^0-9]/g, '');
+    if (code.length !== 6) {
+      return res.status(400).json({ ok: false, message: 'Enter the 6-digit Security OTP sent to your support email.' });
+    }
+
+    const entry = emailOtpStore.get('sec:view-password');
+    if (!entry) {
+      return res.status(400).json({ ok: false, message: 'Please request a 6-digit Security OTP first.' });
+    }
+    if (entry.expiresAt < Date.now()) {
+      emailOtpStore.delete('sec:view-password');
+      return res.status(400).json({ ok: false, message: 'Security OTP expired (5 minutes). Request a new code.' });
+    }
+    const ok = await bcrypt.compare(code, entry.hash);
+    if (!ok) {
+      entry.attempts += 1;
+      if (entry.attempts >= 5) emailOtpStore.delete('sec:view-password');
+      return res.status(401).json({ ok: false, message: 'Incorrect 6-digit Security OTP.' });
+    }
+
+    emailOtpStore.delete('sec:view-password');
+    const { admin } = await getPrimaryAdminRecord();
+    let plain = admin.passwordVaultEnc ? decryptVaultPassword(admin.passwordVaultEnc) : '';
+    if (!plain && process.env.ADMIN_PASSWORD) {
+      const envMatch = await bcrypt.compare(process.env.ADMIN_PASSWORD, admin.passwordHash);
+      if (envMatch) plain = process.env.ADMIN_PASSWORD;
+    }
+    if (!plain) {
+      return res.status(404).json({
+        ok: false,
+        message: 'No saved password is in the encrypted vault yet. Set a new password above to store it securely.',
+      });
+    }
+    return res.json({ ok: true, password: plain });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'Could not reveal password.' });
   }
 });
 
