@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { COURSES } from '../data/coursesData';
 import { cmsApi, getAuthToken, setAuthToken } from '../services/cmsApi';
 import {
   FOUNDING_MEMBERS,
@@ -310,7 +309,7 @@ export const DEFAULT_SITE_CONTENT = {
   testimonials: DEFAULT_TESTIMONIALS,
   apps: DEFAULT_APPS,
   portals: DEFAULT_PORTALS,
-  courses: COURSES,
+  courses: [],
   donationTiers: DEFAULT_DONATION_TIERS,
   donationFaqs: DEFAULT_DONATION_FAQS,
   matchingCompanies: DEFAULT_MATCHING_COMPANIES,

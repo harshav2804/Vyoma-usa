@@ -68,11 +68,26 @@ export default function HomeEventsShowcase() {
   };
 
   useEffect(() => {
-    if (popupEvents.length > 0 && !dismissed) {
-      const t = setTimeout(() => setPopupOpen(true), 450);
-      return () => clearTimeout(t);
-    }
-    return undefined;
+    if (popupEvents.length === 0 || dismissed) return undefined;
+    let opened = false;
+    const openOnce = () => {
+      if (opened) return;
+      opened = true;
+      setPopupOpen(true);
+      cleanup();
+    };
+    const cleanup = () => {
+      window.removeEventListener('scroll', openOnce);
+      window.removeEventListener('pointerdown', openOnce);
+      window.removeEventListener('keydown', openOnce);
+      clearTimeout(fallbackTimer);
+    };
+    // Open smoothly on first user interaction or after initial hero paint settles (protects LCP)
+    window.addEventListener('scroll', openOnce, { passive: true, once: true });
+    window.addEventListener('pointerdown', openOnce, { passive: true, once: true });
+    window.addEventListener('keydown', openOnce, { passive: true, once: true });
+    const fallbackTimer = setTimeout(openOnce, 6500);
+    return cleanup;
   }, [popupEvents.length, dismissed]);
 
   // Close on Escape key + lock scroll while popup is open
@@ -190,7 +205,7 @@ export default function HomeEventsShowcase() {
                 <SpotlightCard as="article" className="ev-card">
                   <div className="ev-card__media">
                     {ev.image ? (
-                      <img src={ev.image} alt={ev.title} loading="lazy" />
+                      <img src={ev.image} alt={ev.title} width={480} height={320} loading="lazy" decoding="async" />
                     ) : (
                       <div className="ev-card__fallback" aria-hidden="true">
                         <span lang="sa">संस्कृतम्</span>

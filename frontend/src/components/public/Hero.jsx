@@ -2,11 +2,9 @@ import { Fragment } from 'react';
 import Button from '../common/Button';
 import Icon from '../common/Icon';
 import {
-  AuroraBg,
   CountUpNumber,
   Magnet,
   ShinyText,
-  SplitText,
 } from '../common/MotionBits';
 import { useSiteContent } from '../../context/SiteContentContext';
 
@@ -54,7 +52,6 @@ export default function Hero() {
             decoding="async"
           />
         </picture>
-        <AuroraBg light className="hero-give__aurora" />
 
         <div className="hero-give__content">
           <p className="hero-give__eyebrow hero-give__eyebrow--sa" lang="sa">
@@ -66,12 +63,9 @@ export default function Hero() {
             ))}
           </p>
 
-          <SplitText
-            text={hero.title}
-            as="h1"
-            id="hero-give-title"
-            className="hero-give__title"
-          />
+          <h1 id="hero-give-title" className="hero-give__title">
+            {hero.title}
+          </h1>
 
           <p className="hero-give__lead">{hero.lead}</p>
 

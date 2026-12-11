@@ -251,65 +251,11 @@ export function BlurReveal({ as: Tag = 'div', delay = 0, className = '', childre
  * React Bits–style CountUpNumber:
  * Smooth easeOutExpo animated counter triggered when scrolled into view.
  */
-export function CountUpNumber({ target, suffix = '', duration = 1800 }) {
-  const ref = useRef(null);
+export function CountUpNumber({ target, suffix = '' }) {
   const numericTarget = Number(target) || 0;
-  const [value, setValue] = useState(0);
-  const started = useRef(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-
-    let rafId = 0;
-
-    const animateToTarget = (fromVal) => {
-      const start = performance.now();
-      const dur = fromVal > 0 ? Math.min(duration, 700) : duration;
-      const tick = (now) => {
-        const t = Math.min(1, (now - start) / dur);
-        const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-        setValue(Math.round(fromVal + (numericTarget - fromVal) * eased));
-        if (t < 1) rafId = requestAnimationFrame(tick);
-      };
-      rafId = requestAnimationFrame(tick);
-    };
-
-    if (started.current) {
-      animateToTarget(value);
-      return () => cancelAnimationFrame(rafId);
-    }
-
-    const run = () => {
-      if (started.current) return;
-      started.current = true;
-      animateToTarget(0);
-    };
-
-    if (typeof IntersectionObserver === 'undefined') {
-      run();
-      return () => cancelAnimationFrame(rafId);
-    }
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          run();
-          io.disconnect();
-        }
-      },
-      { threshold: 0.25 }
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      cancelAnimationFrame(rafId);
-    };
-  }, [numericTarget, duration]);
-
   return (
-    <span ref={ref} className="count-up">
-      {value.toLocaleString('en-US')}
+    <span className="count-up" style={{ fontVariantNumeric: 'tabular-nums' }}>
+      {numericTarget.toLocaleString('en-US')}
       {suffix}
     </span>
   );

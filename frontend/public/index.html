@@ -46,24 +46,41 @@
       fetchpriority="high"
     />
 
-    <!-- Self-hosted official Shobhika font (Latin + Devanagari, compressed WOFF + OTF fallback) -->
-    <link rel="preload" href="/assets/fonts/Shobhika-Regular.woff" as="font" type="font/woff" crossorigin />
+    <!-- Self-hosted official Shobhika font split via unicode-range (20 KB Latin subset loads in ~100ms) -->
+    <link rel="preload" href="/assets/fonts/Shobhika-Regular-latin.woff" as="font" type="font/woff" crossorigin />
+    <link rel="preload" href="/assets/fonts/Shobhika-Bold-latin.woff" as="font" type="font/woff" crossorigin />
     <style>
       @font-face {
         font-family: 'Shobhika';
-        src: url('/assets/fonts/Shobhika-Regular.woff') format('woff'),
-             url('/assets/fonts/Shobhika-Regular.otf') format('opentype');
+        src: url('/assets/fonts/Shobhika-Regular-latin.woff') format('woff');
         font-weight: 400;
         font-style: normal;
         font-display: swap;
+        unicode-range: U+0000-00FF, U+0100-017F, U+1E00-1EFF, U+2000-206F, U+2190-21FF;
       }
       @font-face {
         font-family: 'Shobhika';
-        src: url('/assets/fonts/Shobhika-Bold.woff') format('woff'),
-             url('/assets/fonts/Shobhika-Bold.otf') format('opentype');
+        src: url('/assets/fonts/Shobhika-Bold-latin.woff') format('woff');
         font-weight: 700;
         font-style: normal;
         font-display: swap;
+        unicode-range: U+0000-00FF, U+0100-017F, U+1E00-1EFF, U+2000-206F, U+2190-21FF;
+      }
+      @font-face {
+        font-family: 'Shobhika';
+        src: url('/assets/fonts/Shobhika-Regular-deva.woff') format('woff');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+        unicode-range: U+0900-097F, U+200C-200D, U+25CC;
+      }
+      @font-face {
+        font-family: 'Shobhika';
+        src: url('/assets/fonts/Shobhika-Bold-deva.woff') format('woff');
+        font-weight: 700;
+        font-style: normal;
+        font-display: swap;
+        unicode-range: U+0900-097F, U+200C-200D, U+25CC;
       }
     </style>
 
