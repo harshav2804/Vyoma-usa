@@ -90,9 +90,11 @@ export function ShinyText({ as: Tag = 'span', className = '', children }) {
  */
 export function SplitText({ text, as: Tag = 'h2', id, className = '' }) {
   const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
+  const isHeroHeading = Tag === 'h1';
+  const [visible, setVisible] = useState(isHeroHeading);
 
   useEffect(() => {
+    if (isHeroHeading) return undefined;
     const el = ref.current;
     if (!el) return undefined;
     if (typeof IntersectionObserver === 'undefined') {
@@ -110,7 +112,7 @@ export function SplitText({ text, as: Tag = 'h2', id, className = '' }) {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [isHeroHeading]);
 
   const words = text.split(' ');
   return (

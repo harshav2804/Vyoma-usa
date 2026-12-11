@@ -2,6 +2,7 @@ const path = require('path');
 const webpack = require('webpack');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
+const CssMinimizerPlugin = require('css-minimizer-webpack-plugin');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 
 module.exports = (env, argv) => {
@@ -38,7 +39,19 @@ module.exports = (env, argv) => {
       ],
     },
     plugins: [
-      new HtmlWebpackPlugin({ template: './public/index.html', inject: 'body' }),
+      new HtmlWebpackPlugin({
+        template: './public/index.html',
+        inject: 'body',
+        scriptLoading: 'defer',
+        minify: isProd
+          ? {
+              removeComments: true,
+              collapseWhitespace: true,
+              minifyCSS: true,
+              minifyJS: true,
+            }
+          : false,
+      }),
       new CopyWebpackPlugin({
         patterns: [
           {
@@ -60,6 +73,24 @@ module.exports = (env, argv) => {
       port: 3000,
       open: false,
     },
+    optimization: isProd
+      ? {
+          minimize: true,
+          minimizer: ['...', new CssMinimizerPlugin()],
+          splitChunks: {
+            chunks: 'all',
+            cacheGroups: {
+              reactVendor: {
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                name: 'react-vendor',
+                chunks: 'all',
+                priority: 20,
+              },
+            },
+          },
+          runtimeChunk: 'single',
+        }
+      : undefined,
     devtool: isProd ? false : 'eval-cheap-module-source-map',
     performance: { hints: false },
   };

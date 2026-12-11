@@ -27,8 +27,32 @@ export default function Hero() {
     <section className="hero-give" id="top" aria-labelledby="hero-give-title">
       <div className="hero-give__box">
         <picture className="hero-give__art" aria-hidden="true">
-          {isDefaultBg && <source media="(max-width: 639px)" srcSet="/assets/images/vyoma-hero-reference-mobile-lettered.jpg" />}
-          <img src={heroBg} alt="" loading="eager" fetchPriority="high" decoding="async" />
+          {isDefaultBg && (
+            <>
+              <source
+                type="image/webp"
+                media="(max-width: 639px)"
+                srcSet="/assets/images/vyoma-hero-reference-mobile-lettered.webp"
+              />
+              <source
+                media="(max-width: 639px)"
+                srcSet="/assets/images/vyoma-hero-reference-mobile-lettered.jpg"
+              />
+              <source
+                type="image/webp"
+                srcSet="/assets/images/vyoma-hero-reference-background-lettered.webp"
+              />
+            </>
+          )}
+          <img
+            src={heroBg}
+            alt=""
+            width={1440}
+            height={810}
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+          />
         </picture>
         <AuroraBg light className="hero-give__aurora" />
 

@@ -28,20 +28,39 @@
     <meta property="og:image" content="https://vyomausa.org/assets/images/vyoma-logo-640.png" />
     <meta name="twitter:card" content="summary_large_image" />
 
-    <!-- Self-hosted official Shobhika font (Latin + Devanagari) -->
-    <link rel="preload" href="/assets/fonts/Shobhika-Regular.otf" as="font" type="font/otf" crossorigin />
-    <link rel="preload" href="/assets/fonts/Shobhika-Bold.otf" as="font" type="font/otf" crossorigin />
+    <!-- Preload LCP Hero WebP image for instant First/Largest Contentful Paint -->
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      href="/assets/images/vyoma-hero-reference-mobile-lettered.webp"
+      media="(max-width: 639px)"
+      fetchpriority="high"
+    />
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      href="/assets/images/vyoma-hero-reference-background-lettered.webp"
+      media="(min-width: 640px)"
+      fetchpriority="high"
+    />
+
+    <!-- Self-hosted official Shobhika font (Latin + Devanagari, compressed WOFF + OTF fallback) -->
+    <link rel="preload" href="/assets/fonts/Shobhika-Regular.woff" as="font" type="font/woff" crossorigin />
     <style>
       @font-face {
         font-family: 'Shobhika';
-        src: url('/assets/fonts/Shobhika-Regular.otf') format('opentype');
+        src: url('/assets/fonts/Shobhika-Regular.woff') format('woff'),
+             url('/assets/fonts/Shobhika-Regular.otf') format('opentype');
         font-weight: 400;
         font-style: normal;
         font-display: swap;
       }
       @font-face {
         font-family: 'Shobhika';
-        src: url('/assets/fonts/Shobhika-Bold.otf') format('opentype');
+        src: url('/assets/fonts/Shobhika-Bold.woff') format('woff'),
+             url('/assets/fonts/Shobhika-Bold.otf') format('opentype');
         font-weight: 700;
         font-style: normal;
         font-display: swap;

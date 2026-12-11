@@ -1,4 +1,5 @@
 const express = require('express');
+const compression = require('compression');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
@@ -8,12 +9,17 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
+// Gzip compression for HTML, JS, CSS, JSON, SVG, and fonts (~75% smaller payloads)
+app.use(compression({ threshold: 512, level: 6 }));
+
 // Enterprise Security Headers — blocks XSS, clickjacking, MIME sniffing, & third-party ad/script injection
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()');
   res.setHeader(
     'Content-Security-Policy',
@@ -53,8 +59,8 @@ app.use(
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
-// Serve uploaded images statically
-app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+// Serve uploaded images statically with long-term browser caching
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { maxAge: '30d' }));
 
 // API Routes
 app.use('/api', apiRoutes);
@@ -62,9 +68,26 @@ app.use('/api', apiRoutes);
 // Optional single-server hosting: serve built React frontend if present
 const FRONTEND_BUILD = path.join(__dirname, '..', '..', 'frontend', 'build');
 if (fs.existsSync(FRONTEND_BUILD)) {
-  app.use(express.static(FRONTEND_BUILD));
+  // Hashed webpack JS/CSS chunks: cache for 1 year (immutable)
+  app.use(
+    '/static',
+    express.static(path.join(FRONTEND_BUILD, 'static'), { maxAge: '1y', immutable: true })
+  );
+  // Versioned fonts & optimized WebP images: cache for 1 year
+  app.use(
+    '/assets',
+    express.static(path.join(FRONTEND_BUILD, 'assets'), { maxAge: '1y', immutable: true })
+  );
+  // Other public files (robots.txt, sitemap.xml, llms.txt, manifest.json, favicons)
+  app.use(
+    express.static(FRONTEND_BUILD, {
+      index: false,
+      maxAge: '7d',
+    })
+  );
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) return next();
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     return res.sendFile(path.join(FRONTEND_BUILD, 'index.html'));
   });
 }
