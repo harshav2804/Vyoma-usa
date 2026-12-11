@@ -127,6 +127,8 @@ export default function Donate() {
         orderId: orderToken,
         donorName: pending.donorName || '',
         donorEmail: pending.donorEmail || '',
+        donorPhone: pending.donorPhone || '',
+        donorAddress: pending.donorAddress || '',
         note: pending.note || '',
         amount: pending.amount || undefined,
       })

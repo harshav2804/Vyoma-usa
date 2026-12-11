@@ -1311,6 +1311,7 @@ router.post('/donations/paypal/capture-order', async (req, res) => {
     const donorNameInput = String(req.body?.donorName || '').trim();
     const donorEmailInput = String(req.body?.donorEmail || '').trim().toLowerCase();
     const donorPhone = String(req.body?.donorPhone || '').trim();
+    const donorAddressInput = String(req.body?.donorAddress || '').trim();
     const note = String(req.body?.note || '').trim();
 
     if (!orderId) {
@@ -1341,13 +1342,32 @@ router.post('/donations/paypal/capture-order', async (req, res) => {
       .trim();
     const donorName = donorNameInput || payerName || 'Valued Supporter';
     const donorEmail = donorEmailInput || String(captureData?.payer?.email_address || '').trim().toLowerCase();
+    const payerAddrObj = captureData?.payer?.address || pu?.shipping?.address || null;
+    const payerAddressStr = payerAddrObj
+      ? [
+          payerAddrObj.address_line_1,
+          payerAddrObj.address_line_2,
+          payerAddrObj.admin_area_2,
+          payerAddrObj.admin_area_1,
+          payerAddrObj.postal_code,
+          payerAddrObj.country_code,
+        ]
+          .filter(Boolean)
+          .join(', ')
+      : '';
+    const donorAddress = donorAddressInput || payerAddressStr || '';
+    const donorPhoneFinal =
+      donorPhone ||
+      captureData?.payer?.phone?.phone_number?.national_number ||
+      '';
     const receiptNumber = await nextReceiptNumber();
 
     const record = {
       receiptNumber,
       donorName,
       donorEmail: donorEmail || 'donor@vyomausa.org',
-      donorPhone,
+      donorPhone: donorPhoneFinal,
+      donorAddress,
       amount: capturedAmount,
       currency,
       frequency: 'one-time',

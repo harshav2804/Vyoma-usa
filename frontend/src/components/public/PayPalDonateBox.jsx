@@ -123,6 +123,8 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
               orderId: data.orderID,
               donorName: d.donorName,
               donorEmail: d.donorEmail,
+              donorPhone: d.donorPhone || '',
+              donorAddress: d.donorAddress || '',
               note: d.note,
               amount: d.amount,
             });
@@ -300,6 +302,8 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
             orderId: res.orderId,
             donorName: donor.donorName,
             donorEmail: donor.donorEmail,
+            donorPhone: donor.donorPhone || '',
+            donorAddress: donor.donorAddress || '',
             note: donor.note,
             amount: donor.amount,
             currency: config.currency || 'USD',
@@ -627,6 +631,8 @@ export default function PayPalDonateBox({ selectedAmount, initialNote = '', fall
   const [amount, setAmount] = useState(() => String(selectedAmount || 100));
   const [donorName, setDonorName] = useState('');
   const [donorEmail, setDonorEmail] = useState('');
+  const [donorPhone, setDonorPhone] = useState('');
+  const [donorAddress, setDonorAddress] = useState('');
   const [note, setNote] = useState(() => initialNote || '');
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -734,7 +740,7 @@ export default function PayPalDonateBox({ selectedAmount, initialNote = '', fall
             />
           </label>
 
-          <label className="vy-pp-field vy-pp-field--full">
+          <label className="vy-pp-field">
             <span>Email Address (PDF Receipt Sent Here) *</span>
             <input
               type="email"
@@ -743,6 +749,28 @@ export default function PayPalDonateBox({ selectedAmount, initialNote = '', fall
               onChange={(e) => setDonorEmail(e.target.value)}
               placeholder="you@example.com"
               required
+            />
+          </label>
+
+          <label className="vy-pp-field">
+            <span>Contact Number</span>
+            <input
+              type="tel"
+              autoComplete="tel"
+              value={donorPhone}
+              onChange={(e) => setDonorPhone(e.target.value)}
+              placeholder="+1 (513) 555-0192"
+            />
+          </label>
+
+          <label className="vy-pp-field vy-pp-field--full">
+            <span>Mailing Address (for 501(c)(3) Receipt)</span>
+            <input
+              type="text"
+              autoComplete="street-address"
+              value={donorAddress}
+              onChange={(e) => setDonorAddress(e.target.value)}
+              placeholder="Street, City, State, ZIP, Country"
             />
           </label>
 
@@ -785,6 +813,8 @@ export default function PayPalDonateBox({ selectedAmount, initialNote = '', fall
               amount: Number(amount),
               donorName: donorName.trim(),
               donorEmail: donorEmail.trim(),
+              donorPhone: donorPhone.trim(),
+              donorAddress: donorAddress.trim(),
               note: note.trim(),
             }}
             onClose={() => setModalOpen(false)}
