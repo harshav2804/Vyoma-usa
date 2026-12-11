@@ -21,7 +21,7 @@ function signAdminToken(username, tokenVersion = currentTokenVersion) {
   return jwt.sign(
     { username, role: 'admin', tv: Number(tokenVersion) || 1 },
     getJwtSecret(),
-    { expiresIn: '24h' }
+    { expiresIn: '1h' }
   );
 }
 

@@ -14,7 +14,7 @@ import {
   THEME_FONT_OPTIONS,
   useSiteContent,
 } from '../../context/SiteContentContext';
-import { cmsApi, setAuthToken } from '../../services/cmsApi';
+import { cmsApi, getAuthToken, setAuthToken } from '../../services/cmsApi';
 import { mongoMedia } from '../../utils/constants';
 import '../../styles/admin.css';
 
@@ -820,7 +820,41 @@ export default function AdminPanel() {
   const [emailOtpSent, setEmailOtpSent] = useState(false);
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailMsg, setEmailMsg] = useState('');
+  const [sessionMinsLeft, setSessionMinsLeft] = useState(60);
   const importRef = useRef(null);
+
+  // Strict 1-Hour Admin Session Timeout (matches backend 1h JWT expiry + auto-logout)
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+
+    const getExpiryMs = () => {
+      try {
+        const tok = getAuthToken();
+        const parts = String(tok || '').split('.');
+        if (parts.length === 3) {
+          const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+          if (payload?.exp) return payload.exp * 1000;
+        }
+      } catch {
+        // ignore parse errors
+      }
+      return Date.now() + 60 * 60 * 1000;
+    };
+
+    const expiresAt = getExpiryMs();
+    const checkSession = () => {
+      const remainingMs = expiresAt - Date.now();
+      if (remainingMs <= 0) {
+        logout();
+        return;
+      }
+      setSessionMinsLeft(Math.max(1, Math.ceil(remainingMs / 60000)));
+    };
+
+    checkSession();
+    const timer = setInterval(checkSession, 15000);
+    return () => clearInterval(timer);
+  }, [isAuthenticated, logout]);
 
   // Sync draft when live MongoDB content hydrates on initial load (only if user hasn't started editing)
   useEffect(() => {
@@ -1127,6 +1161,10 @@ export default function AdminPanel() {
           <div className="as-side__user" title={adminUsername}>
             <Icon name="mail" size={13} />
             <span>{adminUsername}</span>
+          </div>
+          <div className="as-side__user" title="Automatic 1-hour security timeout">
+            <Icon name="clock" size={13} />
+            <span>Session: {sessionMinsLeft}m left</span>
           </div>
           <a href="/" target="_blank" rel="noopener noreferrer" className="as-btn as-btn--soft as-btn--full">
             <span>View Live Website</span>
