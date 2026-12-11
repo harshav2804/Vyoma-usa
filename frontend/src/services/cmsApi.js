@@ -73,6 +73,27 @@ export const cmsApi = {
       method: 'POST',
       body: JSON.stringify({ email, otp }),
     }),
+  requestPasswordOtp: (email, password) =>
+    apiRequest('/auth/password-otp/request', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  getSecurityProfile: () => apiRequest('/auth/security-profile'),
+  requestSecurityOtp: (purpose, newEmail = '') =>
+    apiRequest('/auth/security-otp/request', {
+      method: 'POST',
+      body: JSON.stringify({ purpose, newEmail }),
+    }),
+  setAdminPasswordWithOtp: (newPassword, otp) =>
+    apiRequest('/auth/security/set-password', {
+      method: 'POST',
+      body: JSON.stringify({ newPassword, otp }),
+    }),
+  changePrimaryEmailWithOtp: (newEmail, otp) =>
+    apiRequest('/auth/security/change-email', {
+      method: 'POST',
+      body: JSON.stringify({ newEmail, otp }),
+    }),
   getAllowedEmails: () => apiRequest('/auth/allowed-emails'),
   updateAllowedEmails: (emails) =>
     apiRequest('/auth/allowed-emails', {

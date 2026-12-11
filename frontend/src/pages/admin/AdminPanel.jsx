@@ -14,7 +14,7 @@ import {
   THEME_FONT_OPTIONS,
   useSiteContent,
 } from '../../context/SiteContentContext';
-import { cmsApi } from '../../services/cmsApi';
+import { cmsApi, setAuthToken } from '../../services/cmsApi';
 import { mongoMedia } from '../../utils/constants';
 import '../../styles/admin.css';
 
@@ -176,10 +176,28 @@ function ImagePicker({ label, value, onChange, hint }) {
   );
 }
 
-/* -------------------- Executive Passwordless Admin Sign-In (Authorized Email + 6-Digit OTP Only) -------------------- */
+/* -------------------- Executive Admin Sign-In (Email+OTP & Password+OTP, Single Primary Support Email Only) -------------------- */
+function EyeIcon({ visible }) {
+  return visible ? (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+      <line x1="1" y1="1" x2="23" y2="23" />
+    </svg>
+  ) : (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
 function AdminLogin() {
   const { verifyEmailOtpLogin } = useSiteContent();
+  const [loginMode, setLoginMode] = useState('otp'); // 'otp' | 'password'
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [otpSent, setOtpSent] = useState(false);
   const [maskedInbox, setMaskedInbox] = useState('');
@@ -194,21 +212,28 @@ function AdminLogin() {
     if (e) e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
-      setError('Please enter your authorized Vyoma USA admin email.');
+      setError('Please enter your primary authorized support email.');
+      return;
+    }
+    if (loginMode === 'password' && !password) {
+      setError('Please enter your admin password.');
       return;
     }
     setBusy(true);
     setError('');
     setInfoMsg('');
     try {
-      const res = await cmsApi.requestEmailOtp(cleanEmail);
+      const res =
+        loginMode === 'password'
+          ? await cmsApi.requestPasswordOtp(cleanEmail, password)
+          : await cmsApi.requestEmailOtp(cleanEmail);
       setOtpSent(true);
       setMaskedInbox(res.maskedInbox || 'su****@****usa.org');
       setOtpDigits(['', '', '', '', '', '']);
       setInfoMsg(res.message || `A fresh 6-digit OTP has been sent to ${res.maskedInbox || 'su****@****usa.org'}.`);
       setTimeout(() => otpRefs.current[0]?.focus(), 80);
     } catch (err) {
-      setError(err?.message || 'Could not send OTP to this email.');
+      setError(err?.message || 'Could not verify credentials or send OTP.');
     } finally {
       setBusy(false);
     }
@@ -285,41 +310,76 @@ function AdminLogin() {
           <div className="as-auth-brand__copy">
             <h2>Vyoma USA Executive Portal</h2>
             <p>
-              Passwordless security designed for Vyoma Sanskrit E-Learning Inc. administrators. Every session is verified
-              with a fresh single-use 6-digit email code.
+              Protected by single-email access and mandatory 2FA verification. Sign in with your authorized support email
+              via OTP or Password + OTP.
             </p>
           </div>
 
           <ul className="as-auth-brand__points">
             <li>
               <Icon name="shield" size={16} />
-              <span>Authorized Vyoma domain emails only</span>
+              <span>Single primary support email only</span>
             </li>
             <li>
               <Icon name="mail" size={16} />
-              <span>Fresh single-use 6-digit OTP every sign-in</span>
+              <span>Mandatory 6-digit OTP on every login</span>
             </li>
             <li>
               <Icon name="clock" size={16} />
-              <span>5-minute code expiry &amp; brute-force lockout</span>
+              <span>5-minute expiry, lockout &amp; session revocation</span>
             </li>
           </ul>
         </div>
 
-        {/* Right Passwordless Email + OTP Form Panel */}
+        {/* Right Dual Auth (Email+OTP or Password+OTP) Form Panel */}
         <div className="as-auth-panel">
           <div className="as-auth-step">
-            <span className={!otpSent ? 'is-active' : 'is-done'}>1. Email</span>
+            <span className={!otpSent ? 'is-active' : 'is-done'}>
+              {loginMode === 'password' ? '1. Email & Password' : '1. Support Email'}
+            </span>
             <i aria-hidden="true" />
             <span className={otpSent ? 'is-active' : ''}>2. 6-Digit OTP</span>
           </div>
+
+          {!otpSent && (
+            <div className="as-seg" role="tablist" aria-label="Sign-in method" style={{ marginBottom: '0.95rem', width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={loginMode === 'otp'}
+                className={loginMode === 'otp' ? 'is-active' : ''}
+                onClick={() => {
+                  setLoginMode('otp');
+                  setError('');
+                  setInfoMsg('');
+                }}
+              >
+                Email + OTP
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={loginMode === 'password'}
+                className={loginMode === 'password' ? 'is-active' : ''}
+                onClick={() => {
+                  setLoginMode('password');
+                  setError('');
+                  setInfoMsg('');
+                }}
+              >
+                Password + OTP
+              </button>
+            </div>
+          )}
 
           <div className="as-auth-panel__head">
             <h1>{!otpSent ? 'Admin Sign In' : 'Enter Verification Code'}</h1>
             <p>
               {!otpSent
-                ? 'Enter your authorized Vyoma USA email address to receive a fresh 6-digit sign-in code.'
-                : `For your 6-digit OTP, check the main support email: ${maskedInbox || 'su****@****usa.org'}`}
+                ? loginMode === 'password'
+                  ? 'Enter your primary support email and admin password. A 6-digit OTP will still be sent to verify your login.'
+                  : 'Enter your primary authorized support email address to receive a fresh 6-digit sign-in code.'
+                : `For your 6-digit OTP, check the primary support email: ${maskedInbox || 'su****@****usa.org'}`}
             </p>
           </div>
 
@@ -339,7 +399,7 @@ function AdminLogin() {
           {!otpSent ? (
             <form onSubmit={handleRequestEmailOtp} className="as-login-form">
               <label className="as-field">
-                <span>Authorized Admin Email</span>
+                <span>Primary Support Email</span>
                 <input
                   type="email"
                   required
@@ -350,8 +410,54 @@ function AdminLogin() {
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </label>
+
+              {loginMode === 'password' && (
+                <label className="as-field">
+                  <span>Admin Password</span>
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      placeholder="Enter your admin password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      style={{ width: '100%', paddingRight: '2.75rem' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                      style={{
+                        position: 'absolute',
+                        right: 8,
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#4a6b8a',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 6,
+                      }}
+                    >
+                      <EyeIcon visible={showPassword} />
+                    </button>
+                  </div>
+                </label>
+              )}
+
               <button type="submit" className="as-btn as-btn--primary as-btn--full as-auth-submit" disabled={busy}>
-                <span>{busy ? 'Sending 6-Digit Code…' : 'Send 6-Digit OTP'}</span>
+                <span>
+                  {busy
+                    ? loginMode === 'password'
+                      ? 'Verifying & Sending OTP…'
+                      : 'Sending 6-Digit Code…'
+                    : loginMode === 'password'
+                      ? 'Verify Password & Send OTP'
+                      : 'Send 6-Digit OTP'}
+                </span>
                 <Icon name="arrow" size={15} />
               </button>
             </form>
@@ -693,20 +799,27 @@ export default function AdminPanel() {
     active: true,
     showPopup: true,
   });
-  const [secForm, setSecForm] = useState({ username: adminUsername, password: '' });
-  const [allowedEmails, setAllowedEmails] = useState([]);
-  const [smtpInfo, setSmtpInfo] = useState({ ready: false, user: '' });
-  const [newAdminEmail, setNewAdminEmail] = useState('');
-  const [editingEmailIdx, setEditingEmailIdx] = useState(-1);
-  const [editingEmailVal, setEditingEmailVal] = useState('');
-  const [savingEmails, setSavingEmails] = useState(false);
-  const [totpStatus, setTotpStatus] = useState({ enabled: false, backupCodesRemaining: 0 });
-  const [totpSetup, setTotpSetup] = useState(null); // { qrDataUrl, manualKey }
-  const [totpVerifyCode, setTotpVerifyCode] = useState('');
-  const [newBackupCodes, setNewBackupCodes] = useState([]);
-  const [disableForm, setDisableForm] = useState({ password: '', code: '' });
-  const [totpBusy, setTotpBusy] = useState(false);
-  const [totpError, setTotpError] = useState('');
+  const [secProfile, setSecProfile] = useState({
+    primaryEmail: 'support@vyomausa.org',
+    maskedEmail: 'su****@****usa.org',
+    passwordLoginEnabled: false,
+    smtpReady: false,
+  });
+  // Set / Change Admin Password (OTP Verified)
+  const [pwdNew, setPwdNew] = useState('');
+  const [pwdConfirm, setPwdConfirm] = useState('');
+  const [showPwdNew, setShowPwdNew] = useState(false);
+  const [showPwdConfirm, setShowPwdConfirm] = useState(false);
+  const [pwdOtp, setPwdOtp] = useState('');
+  const [pwdOtpSent, setPwdOtpSent] = useState(false);
+  const [pwdBusy, setPwdBusy] = useState(false);
+  const [pwdMsg, setPwdMsg] = useState('');
+  // Change Primary Login Email (OTP Verified)
+  const [nextPrimaryEmail, setNextPrimaryEmail] = useState('');
+  const [emailOtp, setEmailOtp] = useState('');
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailMsg, setEmailMsg] = useState('');
   const importRef = useRef(null);
 
   // Sync draft when live MongoDB content hydrates on initial load (only if user hasn't started editing)
@@ -786,12 +899,18 @@ export default function AdminPanel() {
       .finally(() => setLoadingAnalytics(false));
   };
 
-  const loadAllowedEmails = () => {
+  const loadSecurityProfile = () => {
     cmsApi
-      .getAllowedEmails()
+      .getSecurityProfile()
       .then((res) => {
-        if (Array.isArray(res?.emails)) setAllowedEmails(res.emails);
-        setSmtpInfo({ ready: Boolean(res?.smtpReady), user: res?.smtpUser || '' });
+        if (res?.ok) {
+          setSecProfile({
+            primaryEmail: res.primaryEmail || 'support@vyomausa.org',
+            maskedEmail: res.maskedEmail || 'su****@****usa.org',
+            passwordLoginEnabled: Boolean(res.passwordLoginEnabled),
+            smtpReady: Boolean(res.smtpReady),
+          });
+        }
       })
       .catch(() => {});
   };
@@ -821,7 +940,7 @@ export default function AdminPanel() {
       loadAnalytics();
     }
     if (activeTab === 'security') {
-      loadAllowedEmails();
+      loadSecurityProfile();
     }
   }, [isAuthenticated, activeTab]);
 
@@ -3684,168 +3803,286 @@ export default function AdminPanel() {
           {/* ==================== 11. SECURITY & BACKUP ==================== */}
           {activeTab === 'security' && (
             <div className="as-stack">
-              {/* Authorized Admin OTP Emails (Add / Change / Remove Live in MongoDB Atlas) */}
+              {/* Card 1: Set / Change Admin Login Password (OTP Verified + Show/Hide Eye Toggle) */}
               <div className="as-card">
                 <div className="as-card__head">
                   <div>
-                    <h2>Authorized Admin Login Emails (6-Digit Email OTP)</h2>
+                    <h2>Admin Login Password (Password + OTP 2FA)</h2>
                     <p className="as-muted" style={{ margin: '0.2rem 0 0', fontSize: '0.84rem' }}>
-                      Only the emails listed below can sign into <code>/vyomaadmin</code>. For maximum security, every
-                      6-digit OTP is delivered <strong>exclusively to the Vyoma USA Support Gmail inbox</strong>.
+                      Set or update your Admin password right here. Even with Password Login enabled, a fresh{' '}
+                      <strong>6-digit OTP sent to {secProfile.maskedEmail}</strong> is still required on every login.
                     </p>
                   </div>
-                  <span className={`as-mode-tag${smtpInfo.ready ? ' is-live' : ''}`}>
-                    {smtpInfo.ready ? `● SMTP Active (${smtpInfo.user})` : '○ SMTP Not Configured'}
+                  <span className={`as-mode-tag${secProfile.passwordLoginEnabled ? ' is-live' : ''}`}>
+                    {secProfile.passwordLoginEnabled ? '● Password + OTP Enabled' : '○ Not Set Yet (OTP-Only)'}
                   </span>
                 </div>
 
-                <div className="as-inline-add" style={{ marginBottom: '1rem' }}>
-                  <input
-                    type="email"
-                    className="as-input"
-                    placeholder="Add new authorized admin email (e.g., president@vyomausa.org)"
-                    value={newAdminEmail}
-                    onChange={(e) => setNewAdminEmail(e.target.value)}
-                  />
+                <div className="as-grid-2" style={{ marginBottom: '0.85rem' }}>
+                  <label className="as-field">
+                    <span>New Admin Password (min 10 chars: A-Z, a-z, 0-9)</span>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                      <input
+                        type={showPwdNew ? 'text' : 'password'}
+                        className="as-input"
+                        style={{ width: '100%', paddingRight: '2.75rem' }}
+                        placeholder="Enter a strong password"
+                        value={pwdNew}
+                        onChange={(e) => setPwdNew(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPwdNew((v) => !v)}
+                        aria-label={showPwdNew ? 'Hide password' : 'Show password'}
+                        title={showPwdNew ? 'Hide password' : 'Show password'}
+                        style={{
+                          position: 'absolute',
+                          right: 8,
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#4a6b8a',
+                          cursor: 'pointer',
+                          padding: 6,
+                          display: 'inline-flex',
+                        }}
+                      >
+                        <EyeIcon visible={showPwdNew} />
+                      </button>
+                    </div>
+                  </label>
+
+                  <label className="as-field">
+                    <span>Confirm New Password</span>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                      <input
+                        type={showPwdConfirm ? 'text' : 'password'}
+                        className="as-input"
+                        style={{ width: '100%', paddingRight: '2.75rem' }}
+                        placeholder="Re-enter password"
+                        value={pwdConfirm}
+                        onChange={(e) => setPwdConfirm(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPwdConfirm((v) => !v)}
+                        aria-label={showPwdConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                        title={showPwdConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                        style={{
+                          position: 'absolute',
+                          right: 8,
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#4a6b8a',
+                          cursor: 'pointer',
+                          padding: 6,
+                          display: 'inline-flex',
+                        }}
+                      >
+                        <EyeIcon visible={showPwdConfirm} />
+                      </button>
+                    </div>
+                  </label>
+                </div>
+
+                {pwdOtpSent && (
+                  <div className="as-inline-add" style={{ marginBottom: '0.85rem' }}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      className="as-input"
+                      placeholder="Enter 6-digit Security OTP from your primary email"
+                      value={pwdOtp}
+                      onChange={(e) => setPwdOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    />
+                    <button
+                      type="button"
+                      className="as-btn as-btn--primary"
+                      disabled={pwdBusy || pwdOtp.length !== 6}
+                      onClick={async () => {
+                        if (pwdNew !== pwdConfirm) {
+                          setPwdMsg('Passwords do not match.');
+                          return;
+                        }
+                        setPwdBusy(true);
+                        setPwdMsg('');
+                        try {
+                          const res = await cmsApi.setAdminPasswordWithOtp(pwdNew, pwdOtp);
+                          if (res?.token) setAuthToken(res.token);
+                          setSecProfile((p) => ({ ...p, passwordLoginEnabled: true }));
+                          setPwdNew('');
+                          setPwdConfirm('');
+                          setPwdOtp('');
+                          setPwdOtpSent(false);
+                          setPwdMsg(res?.message || 'Admin password updated successfully!');
+                          flash('Admin password saved! All other sessions signed out.');
+                        } catch (err) {
+                          setPwdMsg(err?.message || 'Failed to save password.');
+                        } finally {
+                          setPwdBusy(false);
+                        }
+                      }}
+                    >
+                      {pwdBusy ? 'Saving…' : 'Verify OTP & Save Password'}
+                    </button>
+                  </div>
+                )}
+
+                <div className="as-inline-btns">
                   <button
                     type="button"
-                    className="as-btn as-btn--primary"
-                    disabled={savingEmails}
+                    className="as-btn as-btn--soft"
+                    disabled={pwdBusy}
                     onClick={async () => {
-                      const clean = newAdminEmail.trim().toLowerCase();
-                      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-                        flash('Please enter a valid email address.');
+                      if (pwdNew.length < 10 || !/[A-Z]/.test(pwdNew) || !/[a-z]/.test(pwdNew) || !/[0-9]/.test(pwdNew)) {
+                        setPwdMsg('Password must be at least 10 characters with uppercase, lowercase, and a number.');
                         return;
                       }
-                      if (allowedEmails.includes(clean)) {
-                        flash('This email is already authorized.');
+                      if (pwdNew !== pwdConfirm) {
+                        setPwdMsg('Passwords do not match.');
                         return;
                       }
-                      setSavingEmails(true);
+                      setPwdBusy(true);
+                      setPwdMsg('');
                       try {
-                        const res = await cmsApi.updateAllowedEmails([...allowedEmails, clean]);
-                        setAllowedEmails(res.emails || []);
-                        setNewAdminEmail('');
-                        flash(`Added ${clean} to Authorized Admin Emails.`);
+                        const res = await cmsApi.requestSecurityOtp('change-password');
+                        setPwdOtpSent(true);
+                        setPwdOtp('');
+                        setPwdMsg(res?.message || `6-digit Security OTP sent to ${secProfile.maskedEmail}.`);
                       } catch (err) {
-                        flash(err?.message || 'Failed to add email.');
+                        setPwdMsg(err?.message || 'Could not send Security OTP.');
                       } finally {
-                        setSavingEmails(false);
+                        setPwdBusy(false);
                       }
                     }}
                   >
-                    {savingEmails ? 'Saving…' : '+ Add Admin Email'}
+                    {pwdBusy ? 'Sending OTP…' : pwdOtpSent ? 'Resend 6-Digit Security OTP' : 'Send 6-Digit Security OTP'}
                   </button>
                 </div>
 
-                <div className="as-list">
-                  {allowedEmails.map((em, idx) => {
-                    const isEditing = editingEmailIdx === idx;
-                    return (
-                      <div className="as-compact-card" key={em}>
-                        <div className="as-compact-row">
-                          {isEditing ? (
-                            <input
-                              type="email"
-                              className="as-input"
-                              style={{ flex: 1 }}
-                              value={editingEmailVal}
-                              onChange={(e) => setEditingEmailVal(e.target.value)}
-                              autoFocus
-                            />
-                          ) : (
-                            <div className="as-compact-row__info">
-                              <strong>{em}</strong>
-                              <span>
-                                {em === adminUsername ? 'Currently signed in · Passwordless 6-Digit OTP' : 'Authorized Admin · Passwordless 6-Digit OTP'}
-                              </span>
-                            </div>
-                          )}
+                {pwdMsg && (
+                  <p style={{ margin: '0.75rem 0 0', fontSize: '0.85rem', fontWeight: 700, color: '#0756A6' }}>
+                    {pwdMsg}
+                  </p>
+                )}
+              </div>
 
-                          <div className="as-row-actions">
-                            {isEditing ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="as-btn as-btn--primary"
-                                  disabled={savingEmails}
-                                  onClick={async () => {
-                                    const clean = editingEmailVal.trim().toLowerCase();
-                                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-                                      flash('Enter a valid email address.');
-                                      return;
-                                    }
-                                    setSavingEmails(true);
-                                    try {
-                                      const next = allowedEmails.map((item, i) => (i === idx ? clean : item));
-                                      const res = await cmsApi.updateAllowedEmails(next);
-                                      setAllowedEmails(res.emails || []);
-                                      setEditingEmailIdx(-1);
-                                      setEditingEmailVal('');
-                                      flash(`Updated admin email to ${clean}.`);
-                                    } catch (err) {
-                                      flash(err?.message || 'Failed to update email.');
-                                    } finally {
-                                      setSavingEmails(false);
-                                    }
-                                  }}
-                                >
-                                  Save Email
-                                </button>
-                                <button
-                                  type="button"
-                                  className="as-btn as-btn--ghost"
-                                  onClick={() => {
-                                    setEditingEmailIdx(-1);
-                                    setEditingEmailVal('');
-                                  }}
-                                >
-                                  Cancel
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  className="as-btn as-btn--soft"
-                                  onClick={() => {
-                                    setEditingEmailIdx(idx);
-                                    setEditingEmailVal(em);
-                                  }}
-                                >
-                                  Change Email
-                                </button>
-                                {allowedEmails.length > 1 && (
-                                  <button
-                                    type="button"
-                                    className="as-btn as-btn--danger"
-                                    disabled={savingEmails}
-                                    onClick={async () => {
-                                      if (!window.confirm(`Remove ${em} from Authorized Admin Login Emails?`)) return;
-                                      setSavingEmails(true);
-                                      try {
-                                        const next = allowedEmails.filter((_, i) => i !== idx);
-                                        const res = await cmsApi.updateAllowedEmails(next);
-                                        setAllowedEmails(res.emails || []);
-                                        flash(`Removed ${em}.`);
-                                      } catch (err) {
-                                        flash(err?.message || 'Could not remove email.');
-                                      } finally {
-                                        setSavingEmails(false);
-                                      }
-                                    }}
-                                  >
-                                    Remove
-                                  </button>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+              {/* Card 2: Single Primary Authorized Login Email (OTP Verified Change) */}
+              <div className="as-card">
+                <div className="as-card__head">
+                  <div>
+                    <h2>Primary Authorized Login Email (Single Email Only)</h2>
+                    <p className="as-muted" style={{ margin: '0.2rem 0 0', fontSize: '0.84rem' }}>
+                      Only <strong>one</strong> primary email can sign into <code>/vyomaadmin</code> and receive OTP codes.
+                      Changing it requires a fresh 6-digit Security OTP sent to your <strong>current</strong> email.
+                    </p>
+                  </div>
+                  <span className={`as-mode-tag${secProfile.smtpReady ? ' is-live' : ''}`}>
+                    {secProfile.smtpReady ? '● SMTP Verified' : '○ SMTP Offline'}
+                  </span>
                 </div>
+
+                <div className="as-compact-card" style={{ marginBottom: '1rem' }}>
+                  <div className="as-compact-row">
+                    <div className="as-compact-row__info">
+                      <strong>{secProfile.primaryEmail}</strong>
+                      <span>Active Primary Admin Email · Exclusive Login &amp; OTP Inbox</span>
+                    </div>
+                    <span className="as-mode-tag is-live">Active</span>
+                  </div>
+                </div>
+
+                <div className="as-inline-add" style={{ marginBottom: '0.85rem' }}>
+                  <input
+                    type="email"
+                    className="as-input"
+                    placeholder="Enter new primary login email (only if you want to switch)"
+                    value={nextPrimaryEmail}
+                    onChange={(e) => {
+                      setNextPrimaryEmail(e.target.value);
+                      if (emailOtpSent) {
+                        setEmailOtpSent(false);
+                        setEmailOtp('');
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="as-btn as-btn--soft"
+                    disabled={emailBusy}
+                    onClick={async () => {
+                      const clean = nextPrimaryEmail.trim().toLowerCase();
+                      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+                        setEmailMsg('Enter a valid new email address.');
+                        return;
+                      }
+                      setEmailBusy(true);
+                      setEmailMsg('');
+                      try {
+                        const res = await cmsApi.requestSecurityOtp('change-email', clean);
+                        setEmailOtpSent(true);
+                        setEmailOtp('');
+                        setEmailMsg(res?.message || `6-digit Security OTP sent to ${secProfile.maskedEmail}.`);
+                      } catch (err) {
+                        setEmailMsg(err?.message || 'Could not send Security OTP.');
+                      } finally {
+                        setEmailBusy(false);
+                      }
+                    }}
+                  >
+                    {emailBusy ? 'Sending OTP…' : emailOtpSent ? 'Resend OTP' : 'Send OTP to Current Email'}
+                  </button>
+                </div>
+
+                {emailOtpSent && (
+                  <div className="as-inline-add" style={{ marginBottom: '0.5rem' }}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      className="as-input"
+                      placeholder={`Enter 6-digit OTP sent to ${secProfile.maskedEmail}`}
+                      value={emailOtp}
+                      onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    />
+                    <button
+                      type="button"
+                      className="as-btn as-btn--primary"
+                      disabled={emailBusy || emailOtp.length !== 6}
+                      onClick={async () => {
+                        setEmailBusy(true);
+                        setEmailMsg('');
+                        try {
+                          const clean = nextPrimaryEmail.trim().toLowerCase();
+                          const res = await cmsApi.changePrimaryEmailWithOtp(clean, emailOtp);
+                          if (res?.token) setAuthToken(res.token);
+                          setSecProfile((p) => ({
+                            ...p,
+                            primaryEmail: res.primaryEmail || clean,
+                            maskedEmail: res.maskedEmail || p.maskedEmail,
+                          }));
+                          setNextPrimaryEmail('');
+                          setEmailOtp('');
+                          setEmailOtpSent(false);
+                          setEmailMsg(res?.message || `Primary login email changed to ${clean}.`);
+                          flash(`Primary login email changed to ${clean}!`);
+                        } catch (err) {
+                          setEmailMsg(err?.message || 'Could not change login email.');
+                        } finally {
+                          setEmailBusy(false);
+                        }
+                      }}
+                    >
+                      {emailBusy ? 'Updating…' : 'Verify OTP & Change Email'}
+                    </button>
+                  </div>
+                )}
+
+                {emailMsg && (
+                  <p style={{ margin: '0.6rem 0 0', fontSize: '0.85rem', fontWeight: 700, color: '#0756A6' }}>
+                    {emailMsg}
+                  </p>
+                )}
               </div>
 
               <div className="as-card">

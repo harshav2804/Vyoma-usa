@@ -4,7 +4,10 @@ const AdminUserSchema = new mongoose.Schema(
   {
     key: { type: String, required: true, unique: true, default: 'primary-admin' },
     username: { type: String, required: true, trim: true },
+    primaryEmail: { type: String, default: 'support@vyomausa.org', trim: true, lowercase: true },
     passwordHash: { type: String, required: true },
+    passwordLoginEnabled: { type: Boolean, default: false },
+    tokenVersion: { type: Number, default: 1 },
     totpEnabled: { type: Boolean, default: false },
     totpSecret: { type: String, default: '' },
     totpTempSecret: { type: String, default: '' },

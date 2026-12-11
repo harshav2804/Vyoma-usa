@@ -59,6 +59,41 @@ app.use(
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
+// Anti-Hacking Shield: Recursively strip MongoDB operators ($...) & prototype pollution keys
+function sanitizeNoSqlInput(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) {
+    for (let i = 0; i < obj.length; i += 1) {
+      sanitizeNoSqlInput(obj[i]);
+    }
+    return obj;
+  }
+  for (const key of Object.keys(obj)) {
+    if (
+      key.startsWith('$') ||
+      key.includes('.') && key.startsWith('$') ||
+      key === '__proto__' ||
+      key === 'constructor' ||
+      key === 'prototype'
+    ) {
+      delete obj[key];
+    } else if (typeof obj[key] === 'object' && obj[key] !== null) {
+      sanitizeNoSqlInput(obj[key]);
+    }
+  }
+  return obj;
+}
+
+app.use((req, res, next) => {
+  if (req.body) sanitizeNoSqlInput(req.body);
+  if (req.query) sanitizeNoSqlInput(req.query);
+  if (req.params) sanitizeNoSqlInput(req.params);
+  if (req.path.startsWith('/api/')) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  }
+  next();
+});
+
 // Serve uploaded images statically with long-term browser caching
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { maxAge: '30d' }));
 

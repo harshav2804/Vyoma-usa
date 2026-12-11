@@ -24,7 +24,7 @@ const {
   getSpamSummary,
 } = require('../services/spamGuard');
 const { readLocalStore, writeLocalStore } = require('../utils/localStore');
-const { authenticate, signAdminToken } = require('../middleware/authenticate');
+const { authenticate, signAdminToken, setActiveTokenVersion } = require('../middleware/authenticate');
 const {
   getPayPalConfig,
   createPayPalOrder,
@@ -253,120 +253,51 @@ function generateBackupCodes(count = 6) {
   return codes;
 }
 
-// Auth: Login (Username + Password + Optional Google Authenticator 6-Digit OTP)
-router.post('/auth/login', async (req, res) => {
-  try {
-    const ip = getClientIp(req);
-    const lockMsg = checkLoginLockout(ip);
-    if (lockMsg) {
-      return res.status(429).json({ ok: false, message: lockMsg });
-    }
-
-    const { username = '', password = '', otp = '' } = req.body || {};
-    const admin = await getOrInitAdmin();
-    const userMatch = username.trim() === admin.username;
-    const passMatch = await bcrypt.compare(password, admin.passwordHash);
-
-    if (!userMatch || !passMatch) {
-      const remaining = recordFailedLogin(ip);
-      const hint = remaining > 0 ? ` (${remaining} attempt${remaining === 1 ? '' : 's'} left)` : ' Account temporarily locked for 15 minutes.';
-      return res.status(401).json({ ok: false, message: `Invalid username or password.${hint}` });
-    }
-
-    // If Google Authenticator 2FA is enabled, require valid 6-digit TOTP or recovery backup code
-    if (admin.totpEnabled && admin.totpSecret) {
-      const cleanOtp = String(otp || '').replace(/\s+/g, '').trim();
-      if (!cleanOtp) {
-        return res.json({ ok: true, requiresOtp: true, username: admin.username });
-      }
-
-      let verified = speakeasy.totp.verify({
-        secret: admin.totpSecret,
-        encoding: 'base32',
-        token: cleanOtp.replace(/[^0-9]/g, ''),
-        window: 1,
-      });
-
-      // Allow one-time backup recovery code (format XXXX-XXXX)
-      if (!verified && Array.isArray(admin.backupCodes) && admin.backupCodes.length > 0) {
-        const normalizedBackup = cleanOtp.toUpperCase();
-        for (let i = 0; i < admin.backupCodes.length; i += 1) {
-          const ok = await bcrypt.compare(normalizedBackup, admin.backupCodes[i]);
-          if (ok) {
-            verified = true;
-            const remainingCodes = admin.backupCodes.filter((_, idx) => idx !== i);
-            await saveAdminFields({ backupCodes: remainingCodes });
-            break;
-          }
-        }
-      }
-
-      if (!verified) {
-        const remaining = recordFailedLogin(ip);
-        const hint = remaining > 0 ? ` (${remaining} attempt${remaining === 1 ? '' : 's'} left)` : ' Locked for 15 minutes.';
-        return res.status(401).json({
-          ok: false,
-          requiresOtp: true,
-          message: `Invalid 6-digit Authenticator code.${hint}`,
-        });
-      }
-    }
-
-    clearLoginAttempts(ip);
-    const token = signAdminToken(admin.username);
-    return res.json({
-      ok: true,
-      token,
-      username: admin.username,
-      totpEnabled: Boolean(admin.totpEnabled),
-    });
-  } catch (err) {
-    return res.status(500).json({ ok: false, message: err.message || 'Login failed' });
-  }
+// Disabled legacy password-only login endpoint (strict 2FA OTP required on every login)
+router.post('/auth/login', (_req, res) => {
+  return res.status(403).json({
+    ok: false,
+    message: 'Password-only sign-in is disabled for security. Please sign in with Email + OTP or Password + OTP.',
+  });
 });
 
-// -------------------- Gmail / Email 6-Digit OTP Admin Login (100% Free Forever) --------------------
-const emailOtpStore = new Map(); // email -> { hash, expiresAt, attempts }
+// -------------------- Single-Primary-Email Admin Auth (Email+OTP & Password+OTP) --------------------
+const emailOtpStore = new Map(); // key (login:<email> | sec:<purpose>) -> { hash, expiresAt, attempts, meta }
 const EMAIL_OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const DEFAULT_SUPPORT_EMAIL = (process.env.DONATION_NOTIFY_EMAIL || process.env.SMTP_USER || 'support@vyomausa.org')
+  .trim()
+  .toLowerCase();
 
-function getEnvAllowedAdminEmails() {
-  const raw = (process.env.ADMIN_ALLOWED_EMAILS || process.env.SMTP_USER || 'support@vyomausa.org').trim();
-  return raw
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
+async function getPrimaryAdminRecord() {
+  const admin = await getOrInitAdmin();
+  const primaryEmail = String(admin.primaryEmail || DEFAULT_SUPPORT_EMAIL || 'support@vyomausa.org')
+    .trim()
+    .toLowerCase();
+  const tokenVersion = Number(admin.tokenVersion || 1);
+  setActiveTokenVersion(tokenVersion);
+  return {
+    admin,
+    primaryEmail,
+    passwordLoginEnabled: Boolean(admin.passwordLoginEnabled),
+    tokenVersion,
+  };
 }
 
 async function getAllowedAdminEmails() {
-  try {
-    if (isDbConnected()) {
-      const admin = await AdminUser.findOne({ key: 'primary-admin' }, 'allowedEmails').lean();
-      if (Array.isArray(admin?.allowedEmails) && admin.allowedEmails.length > 0) {
-        return admin.allowedEmails.map((e) => String(e).trim().toLowerCase()).filter(Boolean);
-      }
-    } else {
-      const store = readLocalStore();
-      if (Array.isArray(store.admin?.allowedEmails) && store.admin.allowedEmails.length > 0) {
-        return store.admin.allowedEmails.map((e) => String(e).trim().toLowerCase()).filter(Boolean);
-      }
-    }
-  } catch {
-    // fallback to env
-  }
-  return getEnvAllowedAdminEmails();
+  const { primaryEmail } = await getPrimaryAdminRecord();
+  return [primaryEmail];
 }
 
-async function sendAdminOtpEmail(requestedEmail, code) {
+async function sendAdminOtpEmail(targetInbox, code, subjectTitle = 'Your 6-Digit Login OTP', detailText = '') {
   const host = (process.env.SMTP_HOST || '').trim();
   const port = Number(process.env.SMTP_PORT || 587);
   const user = (process.env.SMTP_USER || '').trim();
   const pass = (process.env.SMTP_PASS || '').trim();
-  // Security policy: ALL Admin OTPs are routed exclusively to the central support Gmail inbox
-  const supportInbox = (process.env.DONATION_NOTIFY_EMAIL || user || 'support@vyomausa.org').trim().toLowerCase();
+  const inbox = String(targetInbox || DEFAULT_SUPPORT_EMAIL).trim().toLowerCase();
 
   if (!host || !user || !pass) {
-    console.log(`[Admin Email OTP] SMTP not configured yet. Test OTP for ${requestedEmail} (to ${supportInbox}): ${code} (expires in 5 min)`);
-    return { sent: false, devMode: true, deliveredTo: supportInbox };
+    console.log(`[Admin Security OTP] SMTP not configured. Test OTP for ${inbox}: ${code} (expires in 5 min)`);
+    return { sent: false, devMode: true, deliveredTo: inbox };
   }
 
   const transporter = nodemailer.createTransport({
@@ -379,89 +310,230 @@ async function sendAdminOtpEmail(requestedEmail, code) {
   const from = (process.env.SMTP_FROM || `"Vyoma USA Admin" <${user}>`).trim();
   await transporter.sendMail({
     from,
-    to: supportInbox,
-    subject: `${code} is your Vyoma USA Admin Login OTP`,
+    to: inbox,
+    subject: `${code} — Vyoma USA Admin: ${subjectTitle}`,
     html: `
       <div style="font-family: Georgia, serif; max-width: 520px; margin: 0 auto; border: 1px solid #d7e7f7; border-radius: 14px; overflow: hidden;">
         <div style="background: #0756A6; color: #FFFFFF; padding: 22px 24px;">
           <p style="margin: 0 0 4px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #87BDE9;">Vyoma USA · Admin Studio Security</p>
-          <h2 style="margin: 0; font-size: 20px;">Your 6-Digit Login OTP</h2>
+          <h2 style="margin: 0; font-size: 20px;">${subjectTitle}</h2>
         </div>
         <div style="padding: 24px; background: #FFFFFF; color: #16324f; line-height: 1.6;">
-          <p style="margin-top: 0;">Admin Studio login requested by <strong>${requestedEmail}</strong>. Use this one-time verification code to sign in:</p>
+          <p style="margin-top: 0;">${detailText || `Verification requested for <strong>${inbox}</strong>. Use this one-time 6-digit code to continue:`}</p>
           <div style="margin: 18px 0; padding: 16px; border-radius: 12px; background: #E8F3FC; border: 1px dashed #2389D1; text-align: center;">
             <span style="font-size: 32px; font-weight: 700; letter-spacing: 0.28em; color: #0756A6;">${code}</span>
           </div>
-          <p style="font-size: 13px; color: #547290; margin-bottom: 0;">All Admin OTP codes are routed exclusively to <strong>${supportInbox}</strong>. This code expires in <strong>5 minutes</strong>.</p>
+          <p style="font-size: 13px; color: #547290; margin-bottom: 0;">This code expires in <strong>5 minutes</strong> and can only be used once. If you did not request this, ignore this email.</p>
         </div>
       </div>
     `,
   });
 
-  return { sent: true, devMode: false, deliveredTo: supportInbox };
+  return { sent: true, devMode: false, deliveredTo: inbox };
 }
 
-// Public: Check allowed admin email config (never exposes secrets)
+// Public: Check admin login methods available (never exposes email address or secrets)
 router.get('/auth/email-otp/status', async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const smtpReady = Boolean((process.env.SMTP_HOST || '').trim() && (process.env.SMTP_USER || '').trim() && (process.env.SMTP_PASS || '').trim());
-  const allowed = await getAllowedAdminEmails();
+  const { passwordLoginEnabled } = await getPrimaryAdminRecord();
   return res.json({
     ok: true,
     smtpReady,
-    allowedCount: allowed.length,
+    passwordLoginEnabled,
+    allowedCount: 1,
   });
 });
 
-// Protected: Get Authorized Admin OTP Emails
-router.get('/auth/allowed-emails', authenticate, async (_req, res) => {
+// Protected: Get Admin Security Profile (primary login email + password status)
+router.get('/auth/security-profile', authenticate, async (_req, res) => {
   try {
-    const emails = await getAllowedAdminEmails();
+    const { primaryEmail, passwordLoginEnabled } = await getPrimaryAdminRecord();
     const smtpReady = Boolean((process.env.SMTP_HOST || '').trim() && (process.env.SMTP_USER || '').trim() && (process.env.SMTP_PASS || '').trim());
     return res.json({
       ok: true,
-      emails,
+      primaryEmail,
+      maskedEmail: maskSupportEmail(primaryEmail),
+      passwordLoginEnabled,
+      smtpReady,
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'Failed to load security profile' });
+  }
+});
+
+// Protected: Legacy compatibility endpoint (returns single primary email only)
+router.get('/auth/allowed-emails', authenticate, async (_req, res) => {
+  try {
+    const { primaryEmail } = await getPrimaryAdminRecord();
+    const smtpReady = Boolean((process.env.SMTP_HOST || '').trim() && (process.env.SMTP_USER || '').trim() && (process.env.SMTP_PASS || '').trim());
+    return res.json({
+      ok: true,
+      emails: [primaryEmail],
       smtpReady,
       smtpUser: (process.env.SMTP_USER || '').trim(),
     });
   } catch (err) {
-    return res.status(500).json({ ok: false, message: err.message || 'Failed to load authorized emails' });
+    return res.status(500).json({ ok: false, message: err.message || 'Failed to load authorized email' });
   }
 });
 
-// Protected: Update Authorized Admin OTP Emails (Add, Change, or Remove directly from /vyomaadmin)
-router.put('/auth/allowed-emails', authenticate, async (req, res) => {
+// Protected: Request a fresh 6-digit Security OTP to change Password OR Primary Login Email
+router.post('/auth/security-otp/request', authenticate, async (req, res) => {
   try {
-    const rawList = Array.isArray(req.body?.emails) ? req.body.emails : [];
-    const cleaned = Array.from(
-      new Set(
-        rawList
-          .map((e) => String(e || '').trim().toLowerCase())
-          .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
-      )
-    );
-    if (cleaned.length === 0) {
+    const purpose = String(req.body?.purpose || '').trim();
+    const newEmail = String(req.body?.newEmail || '').trim().toLowerCase();
+    if (!['change-password', 'change-email'].includes(purpose)) {
+      return res.status(400).json({ ok: false, message: 'Invalid security verification purpose.' });
+    }
+    if (purpose === 'change-email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+      return res.status(400).json({ ok: false, message: 'Please enter a valid new email address first.' });
+    }
+
+    const { primaryEmail } = await getPrimaryAdminRecord();
+    if (purpose === 'change-email' && newEmail === primaryEmail) {
+      return res.status(400).json({ ok: false, message: 'New email is already your current primary login email.' });
+    }
+
+    const code = String(crypto.randomInt(100000, 999999));
+    const hash = await bcrypt.hash(code, 10);
+    emailOtpStore.set(`sec:${purpose}`, {
+      hash,
+      expiresAt: Date.now() + EMAIL_OTP_TTL_MS,
+      attempts: 0,
+      meta: { newEmail },
+    });
+
+    const subjectTitle =
+      purpose === 'change-password'
+        ? 'OTP to Set / Change Admin Password'
+        : 'OTP to Change Primary Login Email';
+    const detailText =
+      purpose === 'change-password'
+        ? `A request was made in Vyoma USA Admin Dashboard to set or update the Admin Login Password for <strong>${primaryEmail}</strong>.`
+        : `A request was made in Vyoma USA Admin Dashboard to change the single authorized Admin Login Email from <strong>${primaryEmail}</strong> to <strong>${newEmail}</strong>.`;
+
+    const delivery = await sendAdminOtpEmail(primaryEmail, code, subjectTitle, detailText);
+    const maskedInbox = maskSupportEmail(delivery.deliveredTo);
+    return res.json({
+      ok: true,
+      maskedInbox,
+      sent: delivery.sent,
+      ...(delivery.devMode ? { testOtp: code } : {}),
+      message: delivery.sent
+        ? `6-digit Security OTP sent to your current primary email (${maskedInbox}).`
+        : `SMTP not configured — use test OTP ${code}.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'Failed to send security OTP.' });
+  }
+});
+
+// Protected: Verify Security OTP & Set / Change Admin Login Password
+router.post('/auth/security/set-password', authenticate, async (req, res) => {
+  try {
+    const newPassword = String(req.body?.newPassword || '');
+    const code = String(req.body?.otp || '').replace(/[^0-9]/g, '');
+
+    if (newPassword.length < 10 || !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
       return res.status(400).json({
         ok: false,
-        message: 'At least one valid authorized admin email must remain so you are not locked out.',
+        message: 'Password must be at least 10 characters and include uppercase, lowercase, and a number.',
       });
     }
-
-    if (isDbConnected()) {
-      await getOrInitAdmin();
-      await AdminUser.findOneAndUpdate(
-        { key: 'primary-admin' },
-        { $set: { allowedEmails: cleaned } },
-        { upsert: true, new: true }
-      );
-    } else {
-      const store = readLocalStore();
-      store.admin = { ...(store.admin || {}), allowedEmails: cleaned };
-      writeLocalStore(store);
+    if (code.length !== 6) {
+      return res.status(400).json({ ok: false, message: 'Enter the 6-digit Security OTP sent to your primary email.' });
     }
 
-    return res.json({ ok: true, emails: cleaned });
+    const entry = emailOtpStore.get('sec:change-password');
+    if (!entry) {
+      return res.status(400).json({ ok: false, message: 'Please request a 6-digit Security OTP first.' });
+    }
+    if (entry.expiresAt < Date.now()) {
+      emailOtpStore.delete('sec:change-password');
+      return res.status(400).json({ ok: false, message: 'Security OTP expired (5 minutes). Request a new code.' });
+    }
+    const ok = await bcrypt.compare(code, entry.hash);
+    if (!ok) {
+      entry.attempts += 1;
+      if (entry.attempts >= 5) emailOtpStore.delete('sec:change-password');
+      return res.status(401).json({ ok: false, message: 'Incorrect 6-digit Security OTP.' });
+    }
+
+    emailOtpStore.delete('sec:change-password');
+    const { primaryEmail, tokenVersion } = await getPrimaryAdminRecord();
+    const nextVersion = tokenVersion + 1;
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await saveAdminFields({
+      passwordHash,
+      passwordLoginEnabled: true,
+      tokenVersion: nextVersion,
+    });
+    setActiveTokenVersion(nextVersion);
+
+    const freshToken = signAdminToken(primaryEmail, nextVersion);
+    return res.json({
+      ok: true,
+      token: freshToken,
+      passwordLoginEnabled: true,
+      message: 'Admin password saved! You can now sign in with Password + OTP (or Email + OTP). All other sessions have been signed out.',
+    });
   } catch (err) {
-    return res.status(500).json({ ok: false, message: err.message || 'Failed to update authorized emails' });
+    return res.status(500).json({ ok: false, message: err.message || 'Failed to update admin password.' });
+  }
+});
+
+// Protected: Verify Security OTP & Change Primary Admin Login Email (Single Email Only)
+router.post('/auth/security/change-email', authenticate, async (req, res) => {
+  try {
+    const newEmail = String(req.body?.newEmail || '').trim().toLowerCase();
+    const code = String(req.body?.otp || '').replace(/[^0-9]/g, '');
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+      return res.status(400).json({ ok: false, message: 'Please enter a valid new login email address.' });
+    }
+    if (code.length !== 6) {
+      return res.status(400).json({ ok: false, message: 'Enter the 6-digit Security OTP sent to your current email.' });
+    }
+
+    const entry = emailOtpStore.get('sec:change-email');
+    if (!entry) {
+      return res.status(400).json({ ok: false, message: 'Please request a 6-digit Security OTP first.' });
+    }
+    if (entry.expiresAt < Date.now()) {
+      emailOtpStore.delete('sec:change-email');
+      return res.status(400).json({ ok: false, message: 'Security OTP expired (5 minutes). Request a new code.' });
+    }
+    if (entry.meta?.newEmail && entry.meta.newEmail !== newEmail) {
+      return res.status(400).json({ ok: false, message: 'Email address changed after OTP was sent. Request a new OTP.' });
+    }
+    const ok = await bcrypt.compare(code, entry.hash);
+    if (!ok) {
+      entry.attempts += 1;
+      if (entry.attempts >= 5) emailOtpStore.delete('sec:change-email');
+      return res.status(401).json({ ok: false, message: 'Incorrect 6-digit Security OTP.' });
+    }
+
+    emailOtpStore.delete('sec:change-email');
+    const { tokenVersion } = await getPrimaryAdminRecord();
+    const nextVersion = tokenVersion + 1;
+    await saveAdminFields({
+      primaryEmail: newEmail,
+      allowedEmails: [newEmail],
+      tokenVersion: nextVersion,
+    });
+    setActiveTokenVersion(nextVersion);
+
+    const freshToken = signAdminToken(newEmail, nextVersion);
+    return res.json({
+      ok: true,
+      token: freshToken,
+      primaryEmail: newEmail,
+      maskedEmail: maskSupportEmail(newEmail),
+      message: `Primary login email updated to ${newEmail}. The previous email no longer has access.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'Failed to change primary login email.' });
   }
 });
 
@@ -476,57 +548,129 @@ function maskSupportEmail(email = '') {
   return `${maskedLocal}@${maskedHost}${tld}`;
 }
 
-// Step 1: Request 6-digit OTP sent to whitelisted Admin Gmail
+// Step 1A: Email-Only OTP Login Request (strictly single primary email only)
 router.post('/auth/email-otp/request', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'no-store');
     const ip = getClientIp(req);
     const lockMsg = checkLoginLockout(ip);
     if (lockMsg) return res.status(429).json({ ok: false, message: lockMsg });
 
     const email = String(req.body?.email || '').trim().toLowerCase();
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({ ok: false, message: 'Please enter a valid Gmail / email address.' });
+      return res.status(400).json({ ok: false, message: 'Please enter a valid email address.' });
     }
 
-    const allowed = await getAllowedAdminEmails();
-    if (!allowed.includes(email)) {
+    const { primaryEmail } = await getPrimaryAdminRecord();
+    if (email !== primaryEmail) {
       recordFailedLogin(ip);
       return res.status(403).json({
         ok: false,
-        message: 'This email is not authorized for Vyoma USA Admin access.',
+        message: 'Access denied. Only the primary authorized support email can sign in.',
       });
     }
 
     const code = String(crypto.randomInt(100000, 999999));
     const hash = await bcrypt.hash(code, 10);
-    emailOtpStore.set(email, {
+    emailOtpStore.set(`login:${primaryEmail}`, {
       hash,
       expiresAt: Date.now() + EMAIL_OTP_TTL_MS,
       attempts: 0,
     });
 
-    const delivery = await sendAdminOtpEmail(email, code);
+    const delivery = await sendAdminOtpEmail(primaryEmail, code, 'Your 6-Digit Login OTP');
     const maskedInbox = maskSupportEmail(delivery.deliveredTo);
     return res.json({
       ok: true,
-      email,
+      email: primaryEmail,
       sent: delivery.sent,
       devMode: delivery.devMode,
       maskedInbox,
-      // Only show test OTP if SMTP is not configured yet (so local testing works immediately)
       ...(delivery.devMode ? { testOtp: code } : {}),
       message: delivery.sent
-        ? `6-digit OTP sent! Check the main support inbox (${maskedInbox}) to complete sign-in.`
-        : `SMTP email not configured yet — use test OTP ${code} (add Gmail App Password in backend/.env to receive real emails).`,
+        ? `6-digit OTP sent! Check your primary support inbox (${maskedInbox}) to complete sign-in.`
+        : `SMTP email not configured — use test OTP ${code}.`,
     });
   } catch (err) {
     return res.status(500).json({ ok: false, message: err.message || 'Failed to send OTP email.' });
   }
 });
 
+// Step 1B: Password + Mandatory 6-Digit OTP Login Request (strictly single primary email only)
+router.post('/auth/password-otp/request', async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const ip = getClientIp(req);
+    const lockMsg = checkLoginLockout(ip);
+    if (lockMsg) return res.status(429).json({ ok: false, message: lockMsg });
+
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) {
+      return res.status(400).json({ ok: false, message: 'Enter both your authorized email and password.' });
+    }
+
+    const { admin, primaryEmail, passwordLoginEnabled } = await getPrimaryAdminRecord();
+    if (email !== primaryEmail) {
+      recordFailedLogin(ip);
+      return res.status(403).json({
+        ok: false,
+        message: 'Access denied. Only the primary authorized support email can sign in.',
+      });
+    }
+
+    if (!passwordLoginEnabled) {
+      return res.status(400).json({
+        ok: false,
+        message: 'Password login has not been set up yet. Sign in with Email + OTP first, then set your password inside Security & Backup.',
+      });
+    }
+
+    const passMatch = await bcrypt.compare(password, admin.passwordHash);
+    if (!passMatch) {
+      const remaining = recordFailedLogin(ip);
+      return res.status(401).json({
+        ok: false,
+        message: `Incorrect password.${remaining > 0 ? ` (${remaining} attempt${remaining === 1 ? '' : 's'} left)` : ' Locked for 15 minutes.'}`,
+      });
+    }
+
+    const code = String(crypto.randomInt(100000, 999999));
+    const hash = await bcrypt.hash(code, 10);
+    emailOtpStore.set(`login:${primaryEmail}`, {
+      hash,
+      expiresAt: Date.now() + EMAIL_OTP_TTL_MS,
+      attempts: 0,
+    });
+
+    const delivery = await sendAdminOtpEmail(
+      primaryEmail,
+      code,
+      'Your 6-Digit 2FA Login OTP',
+      `Your Admin password was verified for <strong>${primaryEmail}</strong>. Enter this 6-digit OTP to finish signing in:`
+    );
+    const maskedInbox = maskSupportEmail(delivery.deliveredTo);
+    return res.json({
+      ok: true,
+      email: primaryEmail,
+      sent: delivery.sent,
+      devMode: delivery.devMode,
+      maskedInbox,
+      ...(delivery.devMode ? { testOtp: code } : {}),
+      message: delivery.sent
+        ? `Password verified! Enter the 6-digit OTP sent to ${maskedInbox}.`
+        : `Password verified! SMTP not configured — use test OTP ${code}.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'Password verification failed.' });
+  }
+});
+
 // Step 2: Verify 6-digit Email OTP and issue Admin JWT
 router.post('/auth/email-otp/verify', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'no-store');
     const ip = getClientIp(req);
     const lockMsg = checkLoginLockout(ip);
     if (lockMsg) return res.status(429).json({ ok: false, message: lockMsg });
@@ -538,13 +682,19 @@ router.post('/auth/email-otp/verify', async (req, res) => {
       return res.status(400).json({ ok: false, message: 'Enter the 6-digit OTP sent to your email.' });
     }
 
-    const entry = emailOtpStore.get(email);
+    const { primaryEmail, tokenVersion } = await getPrimaryAdminRecord();
+    if (email !== primaryEmail) {
+      recordFailedLogin(ip);
+      return res.status(403).json({ ok: false, message: 'Unauthorized email address.' });
+    }
+
+    const entry = emailOtpStore.get(`login:${primaryEmail}`);
     if (!entry) {
       return res.status(401).json({ ok: false, message: 'No active OTP found. Please request a new code.' });
     }
 
     if (entry.expiresAt < Date.now()) {
-      emailOtpStore.delete(email);
+      emailOtpStore.delete(`login:${primaryEmail}`);
       return res.status(401).json({ ok: false, message: 'OTP expired (5 minutes). Please request a new code.' });
     }
 
@@ -552,20 +702,20 @@ router.post('/auth/email-otp/verify', async (req, res) => {
     if (!match) {
       entry.attempts += 1;
       const remaining = recordFailedLogin(ip);
-      if (entry.attempts >= 5) emailOtpStore.delete(email);
+      if (entry.attempts >= 5) emailOtpStore.delete(`login:${primaryEmail}`);
       return res.status(401).json({
         ok: false,
         message: `Incorrect 6-digit OTP.${remaining > 0 ? ` (${remaining} attempt${remaining === 1 ? '' : 's'} left)` : ' Locked for 15 minutes.'}`,
       });
     }
 
-    emailOtpStore.delete(email);
+    emailOtpStore.delete(`login:${primaryEmail}`);
     clearLoginAttempts(ip);
-    const token = signAdminToken(email);
+    const token = signAdminToken(primaryEmail, tokenVersion);
     return res.json({
       ok: true,
       token,
-      username: email,
+      username: primaryEmail,
     });
   } catch (err) {
     return res.status(500).json({ ok: false, message: err.message || 'OTP verification failed.' });
