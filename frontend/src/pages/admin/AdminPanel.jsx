@@ -18,12 +18,26 @@ import { cmsApi, getAuthToken, setAuthToken } from '../../services/cmsApi';
 import { mongoMedia } from '../../utils/constants';
 import '../../styles/admin.css';
 
-/* -------------------- Reusable Cloud Image Picker (Upload & Crop OR Paste AWS S3 / Cloud URL) -------------------- */
+/* -------------------- Reusable Cloud Image Picker (Direct S3 / Cloud URL Paste + Upload & Crop Everywhere) -------------------- */
+function normalizeS3OrImageUrl(raw) {
+  const clean = String(raw || '').trim();
+  if (!clean) return '';
+  // Convert s3://bucket-name/path/to/photo.jpg -> https://bucket-name.s3.amazonaws.com/path/to/photo.jpg
+  if (/^s3:\/\//i.test(clean)) {
+    const rest = clean.replace(/^s3:\/\//i, '');
+    const slashIdx = rest.indexOf('/');
+    if (slashIdx > 0) {
+      const bucket = rest.slice(0, slashIdx);
+      const key = rest.slice(slashIdx + 1);
+      return `https://${bucket}.s3.amazonaws.com/${key}`;
+    }
+  }
+  return clean;
+}
+
 function ImagePicker({ label, value, onChange, hint }) {
   const { uploadPhoto } = useSiteContent();
   const fileRef = useRef(null);
-  const isExternalUrl = Boolean(value && /^https?:\/\//i.test(value) && !value.includes('/api/media/'));
-  const [sourceMode, setSourceMode] = useState(isExternalUrl ? 's3' : 'upload'); // 'upload' | 's3'
   const [urlInput, setUrlInput] = useState(value || '');
   const [imgBroken, setImgBroken] = useState(false);
   const [pendingFile, setPendingFile] = useState(null);
@@ -49,6 +63,7 @@ function ImagePicker({ label, value, onChange, hint }) {
     try {
       const url = await uploadPhoto(finalFile);
       onChange(url);
+      setUrlInput(url);
       setPendingFile(null);
     } catch {
       setErr('Image upload failed. Please try again.');
@@ -57,20 +72,22 @@ function ImagePicker({ label, value, onChange, hint }) {
     }
   };
 
-  const applyCloudUrl = () => {
-    const clean = urlInput.trim();
-    if (!clean) {
+  const handleUrlChange = (rawVal) => {
+    setUrlInput(rawVal);
+    const normalized = normalizeS3OrImageUrl(rawVal);
+    if (!normalized) {
       onChange('');
+      setImgBroken(false);
       setErr('');
       return;
     }
-    if (!/^https?:\/\/|^\//i.test(clean)) {
-      setErr('Please enter a valid https:// S3, CloudFront, or image URL.');
+    if (!/^https?:\/\/|^\//i.test(normalized)) {
+      setErr('Enter a valid https:// S3, CloudFront, or s3://bucket/key image link.');
       return;
     }
     setErr('');
     setImgBroken(false);
-    onChange(clean);
+    onChange(normalized);
   };
 
   return (
@@ -83,81 +100,57 @@ function ImagePicker({ label, value, onChange, hint }) {
         )}
       </div>
       <div className="as-img-picker__body">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-          {label && <label className="as-label" style={{ margin: 0 }}>{label}</label>}
-          <div className="as-seg" role="tablist" aria-label="Image source mode">
+        {label && <label className="as-label" style={{ marginBottom: '0.25rem' }}>{label}</label>}
+
+        {/* Always-visible Direct AWS S3 / Cloud URL Paste Input */}
+        <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'stretch', flexWrap: 'wrap' }}>
+          <input
+            type="text"
+            className="as-input"
+            style={{ flex: '1 1 240px' }}
+            placeholder="Paste AWS S3 / CloudFront / HTTPS image URL directly (or s3://bucket/key)…"
+            value={urlInput}
+            onChange={(e) => handleUrlChange(e.target.value)}
+            onPaste={(e) => {
+              const pasted = e.clipboardData?.getData('text');
+              if (pasted) {
+                e.preventDefault();
+                handleUrlChange(pasted);
+              }
+            }}
+          />
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={handleFile} />
+          <button
+            type="button"
+            className="as-btn as-btn--soft"
+            onClick={() => fileRef.current?.click()}
+            disabled={busy}
+          >
+            {busy ? 'Uploading…' : 'Upload & Crop'}
+          </button>
+          {value && (
             <button
               type="button"
-              className={sourceMode === 'upload' ? 'is-active' : ''}
-              onClick={() => setSourceMode('upload')}
+              className="as-btn as-btn--ghost"
+              onClick={() => {
+                setUrlInput('');
+                setImgBroken(false);
+                setErr('');
+                onChange('');
+              }}
             >
-              Upload &amp; Crop
+              Clear
             </button>
-            <button
-              type="button"
-              className={sourceMode === 's3' ? 'is-active' : ''}
-              onClick={() => setSourceMode('s3')}
-            >
-              Paste S3 / Cloud URL
-            </button>
-          </div>
+          )}
         </div>
 
-        {sourceMode === 's3' ? (
-          <>
-            <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'stretch' }}>
-              <input
-                type="url"
-                className="as-input"
-                placeholder="https://your-bucket.s3.amazonaws.com/photos/image.jpg"
-                value={urlInput}
-                onChange={(e) => {
-                  setUrlInput(e.target.value);
-                  onChange(e.target.value.trim());
-                  setImgBroken(false);
-                  setErr('');
-                }}
-                onBlur={applyCloudUrl}
-              />
-              {value && (
-                <button type="button" className="as-btn as-btn--ghost" onClick={() => onChange('')}>
-                  Clear
-                </button>
-              )}
-            </div>
-            <small className="as-hint">
-              Paste any public AWS S3, CloudFront, or HTTPS image link — preview updates automatically.
-            </small>
-          </>
-        ) : (
-          <>
-            <div className="as-img-picker__actions">
-              <input ref={fileRef} type="file" accept="image/*" hidden onChange={handleFile} />
-              <button
-                type="button"
-                className="as-btn as-btn--soft"
-                onClick={() => fileRef.current?.click()}
-                disabled={busy}
-              >
-                {busy ? 'Uploading to MongoDB…' : 'Upload & Crop Photo'}
-              </button>
-              {value && (
-                <button type="button" className="as-btn as-btn--ghost" onClick={() => onChange('')}>
-                  Clear
-                </button>
-              )}
-            </div>
-            {isExternalUrl && (
-              <small className="as-hint" style={{ color: '#0756A6', fontWeight: 700 }}>
-                Active S3 / Cloud URL linked — switch to “Paste S3 / Cloud URL” to edit link.
-              </small>
-            )}
-          </>
-        )}
+        <small className="as-hint">
+          Paste any public AWS S3, CloudFront, or HTTPS URL directly above — or click Upload &amp; Crop for a local file.
+        </small>
 
         {imgBroken && (
           <small className="as-err-inline">
-            Could not load image preview — make sure your S3 bucket/object has public read access or a valid HTTPS URL.
+            Could not load image preview — make sure your S3 object has public read access or a valid HTTPS URL.
           </small>
         )}
         {err && <small className="as-err-inline">{err}</small>}
