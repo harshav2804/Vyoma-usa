@@ -1,5 +1,5 @@
 const PDFDocument = require('pdfkit');
-const nodemailer = require('nodemailer');
+const { isEmailConfigured, getDefaultFrom, sendMailSafe } = require('./mailer');
 
 const ORG_INFO = {
   legalName: 'Vyoma Sanskrit E-Learning Inc.',
@@ -176,33 +176,12 @@ function generateDonationReceiptPdf(donation) {
   });
 }
 
-function getSmtpTransporter() {
-  const host = (process.env.SMTP_HOST || '').trim();
-  const port = Number(process.env.SMTP_PORT || 587);
-  const user = (process.env.SMTP_USER || '').trim();
-  const pass = (process.env.SMTP_PASS || '').trim();
-
-  if (!host || !user || !pass) return null;
-
-  return nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: { user, pass },
-  });
-}
-
-/**
- * Sends a branded Thank-You email with the official 501(c)(3) PDF receipt attached.
- * Gracefully skips if SMTP env vars are not yet configured.
- */
 async function sendThankYouEmail(donation, pdfBuffer) {
-  const transporter = getSmtpTransporter();
-  if (!transporter || !donation.donorEmail) {
-    return { sent: false, reason: 'SMTP not configured yet (add SMTP_HOST, SMTP_USER, SMTP_PASS to backend/.env)' };
+  if (!isEmailConfigured() || !donation.donorEmail) {
+    return { sent: false, reason: 'Email not configured yet (add SMTP_* or RESEND_API_KEY)' };
   }
 
-  const from = (process.env.SMTP_FROM || `"${ORG_INFO.legalName}" <${process.env.SMTP_USER}>`).trim();
+  const from = getDefaultFrom(ORG_INFO.legalName);
   const amountStr = `$${Number(donation.amount || 0).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -228,7 +207,7 @@ async function sendThankYouEmail(donation, pdfBuffer) {
     </div>
   `;
 
-  await transporter.sendMail({
+  await sendMailSafe({
     from,
     to: donation.donorEmail,
     bcc: (process.env.DONATION_NOTIFY_EMAIL || '').trim() || undefined,

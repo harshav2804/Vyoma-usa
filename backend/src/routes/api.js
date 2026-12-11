@@ -34,7 +34,7 @@ const {
   generateDonationReceiptPdf,
   sendThankYouEmail,
 } = require('../services/receiptService');
-const nodemailer = require('nodemailer');
+const { isEmailConfigured, getDefaultFrom, sendMailSafe } = require('../services/mailer');
 const {
   applyEdmingleStatsToContent,
   fetchLiveEdmingleStats,
@@ -289,26 +289,15 @@ async function getAllowedAdminEmails() {
 }
 
 async function sendAdminOtpEmail(targetInbox, code, subjectTitle = 'Your 6-Digit Login OTP', detailText = '') {
-  const host = (process.env.SMTP_HOST || '').trim();
-  const port = Number(process.env.SMTP_PORT || 587);
-  const user = (process.env.SMTP_USER || '').trim();
-  const pass = (process.env.SMTP_PASS || '').trim();
   const inbox = String(targetInbox || DEFAULT_SUPPORT_EMAIL).trim().toLowerCase();
 
-  if (!host || !user || !pass) {
-    console.log(`[Admin Security OTP] SMTP not configured. Test OTP for ${inbox}: ${code} (expires in 5 min)`);
+  if (!isEmailConfigured()) {
+    console.log(`[Admin Security OTP] Email not configured. Test OTP for ${inbox}: ${code} (expires in 5 min)`);
     return { sent: false, devMode: true, deliveredTo: inbox };
   }
 
-  const transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: { user, pass },
-  });
-
-  const from = (process.env.SMTP_FROM || `"Vyoma USA Admin" <${user}>`).trim();
-  await transporter.sendMail({
+  const from = getDefaultFrom('Vyoma USA Admin');
+  await sendMailSafe({
     from,
     to: inbox,
     subject: `${code} — Vyoma USA Admin: ${subjectTitle}`,
@@ -611,7 +600,7 @@ router.post('/auth/password-login', async (req, res) => {
       return res.status(400).json({ ok: false, message: 'Enter both your primary support email and password.' });
     }
 
-    const { admin, primaryEmail, passwordLoginEnabled, tokenVersion } = await getPrimaryAdminRecord();
+    const { admin, primaryEmail, tokenVersion } = await getPrimaryAdminRecord();
     if (email !== primaryEmail) {
       recordFailedLogin(ip);
       return res.status(403).json({
@@ -620,7 +609,7 @@ router.post('/auth/password-login', async (req, res) => {
       });
     }
 
-    if (!passwordLoginEnabled) {
+    if (!admin.passwordHash) {
       return res.status(400).json({
         ok: false,
         message: 'Password login has not been set up yet. Sign in with Email + OTP first, then set your password inside Security & Backup.',
@@ -1091,40 +1080,28 @@ router.post('/submissions', async (req, res) => {
     }
 
     const notifyInboxEmail = (sub) => {
-      const host = (process.env.SMTP_HOST || '').trim();
-      const port = Number(process.env.SMTP_PORT || 587);
-      const user = (process.env.SMTP_USER || '').trim();
-      const pass = (process.env.SMTP_PASS || '').trim();
-      const to = (process.env.DONATION_NOTIFY_EMAIL || user || 'support@vyomausa.org').trim();
-      if (!host || !user || !pass || !to) return;
-      const from = (process.env.SMTP_FROM || `"Vyoma USA Website" <${user}>`).trim();
-      const transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        auth: { user, pass },
-      });
-      transporter
-        .sendMail({
-          from,
-          to,
-          replyTo: sub.email,
-          subject: `[Vyoma USA] ${sub.pathway} — ${sub.name}`,
-          text: [
-            `New submission received on Vyoma USA website:`,
-            ``,
-            `Name: ${sub.name}`,
-            `Email: ${sub.email}`,
-            sub.location ? `Location / Employer: ${sub.location}` : '',
-            `Pathway: ${sub.pathway}`,
-            ``,
-            `Message:`,
-            sub.message || '(No message provided)',
-          ]
-            .filter(Boolean)
-            .join('\n'),
-        })
-        .catch((e) => console.warn('[SMTP] Submission alert failed:', e.message));
+      const to = (process.env.DONATION_NOTIFY_EMAIL || process.env.SMTP_USER || 'support@vyomausa.org').trim();
+      if (!isEmailConfigured() || !to) return;
+      const from = getDefaultFrom('Vyoma USA Website');
+      sendMailSafe({
+        from,
+        to,
+        replyTo: sub.email,
+        subject: `[Vyoma USA] ${sub.pathway} — ${sub.name}`,
+        text: [
+          `New submission received on Vyoma USA website:`,
+          ``,
+          `Name: ${sub.name}`,
+          `Email: ${sub.email}`,
+          sub.location ? `Location / Employer: ${sub.location}` : '',
+          `Pathway: ${sub.pathway}`,
+          ``,
+          `Message:`,
+          sub.message || '(No message provided)',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      }).catch((e) => console.warn('[Mailer] Submission alert failed:', e.message));
     };
 
     if (isDbConnected()) {

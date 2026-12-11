@@ -41,10 +41,25 @@ async function apiRequest(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  const controller = new AbortController();
+  const timeoutMs = Number(options.timeoutMs || 25000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+      signal: options.signal || controller.signal,
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Request timed out (25s). Please try again or use Email + Password sign-in.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {

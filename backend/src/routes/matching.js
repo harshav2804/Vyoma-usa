@@ -1,7 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const multer = require('multer');
-const nodemailer = require('nodemailer');
+const { isEmailConfigured, getDefaultFrom, sendMailSafe } = require('../services/mailer');
 const { isDbConnected } = require('../config/database');
 const MatchingClaim = require('../models/MatchingClaim');
 const MediaAsset = require('../models/MediaAsset');
@@ -22,19 +22,11 @@ const proofUpload = multer({
 });
 
 function getTransporter() {
-  const host = (process.env.SMTP_HOST || '').trim();
-  const port = Number(process.env.SMTP_PORT || 587);
-  const user = (process.env.SMTP_USER || '').trim();
-  const pass = (process.env.SMTP_PASS || '').trim();
-  if (!host || !user || !pass) return null;
+  if (!isEmailConfigured()) return null;
+  const user = (process.env.SMTP_USER || 'support@vyomausa.org').trim();
   return {
-    transporter: nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: { user, pass },
-    }),
-    from: (process.env.SMTP_FROM || `"Vyoma Sanskrit E-Learning Inc." <${user}>`).trim(),
+    transporter: { sendMail: (opts) => sendMailSafe(opts) },
+    from: getDefaultFrom('Vyoma Sanskrit E-Learning Inc.'),
     supportEmail: (process.env.DONATION_NOTIFY_EMAIL || user || 'support@vyomausa.org').trim(),
   };
 }
