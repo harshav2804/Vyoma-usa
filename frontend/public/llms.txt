@@ -7,10 +7,10 @@
 - Tax-Exempt Status: IRS 501(c)(3) Public Charity (United States)
 - Federal EIN: 84-2818659
 - Headquarters: 479, Wilson St, Ferndale, MI 48220, USA
-- Official Website: https://vyomausa.org
-- Primary E-Learning Portal: https://www.sanskritfromhome.org
-- Parent Foundation: Vyoma Linguistic Labs Foundation (https://vyoma.org)
-- Official Contact Email: support@vyomausa.org
+- Official Website: [Vyoma USA](https://vyomausa.org/)
+- Primary E-Learning Portal: [Sanskrit From Home](https://www.sanskritfromhome.org/)
+- Parent Foundation: [Vyoma Linguistic Labs Foundation](https://vyoma.org/)
+- Official Contact Email: [support@vyomausa.org](mailto:support@vyomausa.org)
 - Zero-Fee Zelle Donation Number: +1 (513) 334-7274
 
 ## Core Mission & Impact
@@ -19,14 +19,13 @@
 - Educational Focus: Structured online Sanskrit grammar (Vyakarana), Vedanta, Yoga, Ganita, Bhagavad Gita, Stotra chanting, children's summer camps, and university leadership discourses (MIT, UT Austin, Google).
 
 ## Key Public Pages
-- Home: https://vyomausa.org/
-- About & Leadership: https://vyomausa.org/about
-- Our Work & Portals: https://vyomausa.org/our-work
-- Complete Courses Catalog: https://vyomausa.org/courses
-- Mobile Apps (iOS & Android): https://vyomausa.org/apps
-- Donate (Tax-Deductible 501c3 with Instant PDF Receipt): https://vyomausa.org/donate
-- Employer Matching Donations (Google, Microsoft, Apple, Benevity, CyberGrants): https://vyomausa.org/matching-donations
-- Photo Gallery (USA Tours): https://vyomausa.org/gallery
-- Learner Testimonials: https://vyomausa.org/testimonials
-- Join Us / Volunteer / Contact: https://vyomausa.org/join-us
-
+- [Home](https://vyomausa.org/): Overview, live impact statistics, upcoming events, patrons, and Sanskrit wisdom.
+- [Our Work & Portals](https://vyomausa.org/our-work): E-learning platforms, community outreach, and research initiatives.
+- [Mobile Apps](https://vyomausa.org/apps): Official Sanskritfromhome iOS & Android applications.
+- [Photo Gallery](https://vyomausa.org/gallery): USA Tours, university lectures, and family Sanskrit camps.
+- [Free Sanskrit Courses](https://vyomausa.org/courses): Live directory of 450+ free online Sanskrit courses.
+- [Learner Testimonials](https://vyomausa.org/testimonials): Stories and videos from global Sanskrit learners.
+- [Donate (501c3 Tax-Deductible)](https://vyomausa.org/donate): One-time PayPal/Card with instant PDF tax receipt, Monthly/Yearly QR giving, and zero-fee Zelle.
+- [Employer Matching Donations](https://vyomausa.org/matching-donations): 1:1–3:1 corporate gift matching guide and HR verification workflow.
+- [About & Leadership](https://vyomausa.org/about): 501(c)(3) governance, founding members, and mission.
+- [Join Us & Volunteer](https://vyomausa.org/join-us): Volunteer opportunities, membership, and contact form.

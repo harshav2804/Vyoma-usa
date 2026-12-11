@@ -1,0 +1,34 @@
+{
+  "version": "1.0",
+  "name": "Vyoma Sanskrit E-Learning Inc. (Vyoma USA)",
+  "description": "U.S. 501(c)(3) non-profit advancing free and accessible Sanskrit education worldwide through online courses, mobile apps, and community outreach.",
+  "url": "https://vyomausa.org/",
+  "contact": "support@vyomausa.org",
+  "resources": [
+    {
+      "name": "LLMs Organization Profile",
+      "type": "llms-txt",
+      "url": "https://vyomausa.org/llms.txt"
+    },
+    {
+      "name": "XML Sitemap",
+      "type": "sitemap",
+      "url": "https://vyomausa.org/sitemap.xml"
+    },
+    {
+      "name": "Free Sanskrit Courses Directory",
+      "type": "webpage",
+      "url": "https://vyomausa.org/courses"
+    },
+    {
+      "name": "Tax-Deductible 501(c)(3) Donations",
+      "type": "webpage",
+      "url": "https://vyomausa.org/donate"
+    },
+    {
+      "name": "Employer Matching Donations",
+      "type": "webpage",
+      "url": "https://vyomausa.org/matching-donations"
+    }
+  ]
+}

@@ -684,6 +684,26 @@ export function SiteContentProvider({ children }) {
     }
   }, []);
 
+  const loginWithEmailPassword = useCallback(async (email, password) => {
+    try {
+      const res = await cmsApi.loginWithPassword(email, password);
+      if (res.ok && res.token) {
+        setAuthToken(res.token);
+        setIsAuthenticated(true);
+        setCreds((c) => ({ ...c, username: res.username || email.trim().toLowerCase() }));
+        try {
+          window.localStorage.setItem(AUTH_SESSION_KEY, 'true');
+        } catch {
+          // ignore
+        }
+        return { ok: true, message: '' };
+      }
+      return { ok: false, message: res.message || 'Invalid email or password.' };
+    } catch (err) {
+      return { ok: false, message: err?.message || 'Password sign-in failed.' };
+    }
+  }, []);
+
   const logout = useCallback(() => {
     setIsAuthenticated(false);
     setAuthToken('');
@@ -842,6 +862,7 @@ export function SiteContentProvider({ children }) {
       adminUsername: creds.username,
       login,
       verifyEmailOtpLogin,
+      loginWithEmailPassword,
       logout,
       updateCredentials,
     }),
@@ -862,6 +883,7 @@ export function SiteContentProvider({ children }) {
       creds.username,
       login,
       verifyEmailOtpLogin,
+      loginWithEmailPassword,
       logout,
       updateCredentials,
     ]

@@ -596,8 +596,8 @@ router.post('/auth/email-otp/request', async (req, res) => {
   }
 });
 
-// Step 1B: Password + Mandatory 6-Digit OTP Login Request (strictly single primary email only)
-router.post('/auth/password-otp/request', async (req, res) => {
+// Step 1B: Direct Email + Password Login (No OTP required at login; strictly single primary support email + bcrypt + 1h JWT)
+router.post('/auth/password-login', async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
     const ip = getClientIp(req);
@@ -608,10 +608,10 @@ router.post('/auth/password-otp/request', async (req, res) => {
     const password = String(req.body?.password || '');
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) {
-      return res.status(400).json({ ok: false, message: 'Enter both your authorized email and password.' });
+      return res.status(400).json({ ok: false, message: 'Enter both your primary support email and password.' });
     }
 
-    const { admin, primaryEmail, passwordLoginEnabled } = await getPrimaryAdminRecord();
+    const { admin, primaryEmail, passwordLoginEnabled, tokenVersion } = await getPrimaryAdminRecord();
     if (email !== primaryEmail) {
       recordFailedLogin(ip);
       return res.status(403).json({
@@ -636,34 +636,15 @@ router.post('/auth/password-otp/request', async (req, res) => {
       });
     }
 
-    const code = String(crypto.randomInt(100000, 999999));
-    const hash = await bcrypt.hash(code, 10);
-    emailOtpStore.set(`login:${primaryEmail}`, {
-      hash,
-      expiresAt: Date.now() + EMAIL_OTP_TTL_MS,
-      attempts: 0,
-    });
-
-    const delivery = await sendAdminOtpEmail(
-      primaryEmail,
-      code,
-      'Your 6-Digit 2FA Login OTP',
-      `Your Admin password was verified for <strong>${primaryEmail}</strong>. Enter this 6-digit OTP to finish signing in:`
-    );
-    const maskedInbox = maskSupportEmail(delivery.deliveredTo);
+    clearLoginAttempts(ip);
+    const token = signAdminToken(primaryEmail, tokenVersion);
     return res.json({
       ok: true,
-      email: primaryEmail,
-      sent: delivery.sent,
-      devMode: delivery.devMode,
-      maskedInbox,
-      ...(delivery.devMode ? { testOtp: code } : {}),
-      message: delivery.sent
-        ? `Password verified! Enter the 6-digit OTP sent to ${maskedInbox}.`
-        : `Password verified! SMTP not configured — use test OTP ${code}.`,
+      token,
+      username: primaryEmail,
     });
   } catch (err) {
-    return res.status(500).json({ ok: false, message: err.message || 'Password verification failed.' });
+    return res.status(500).json({ ok: false, message: err.message || 'Password sign-in failed.' });
   }
 });
 

@@ -193,7 +193,7 @@ function EyeIcon({ visible }) {
 }
 
 function AdminLogin() {
-  const { verifyEmailOtpLogin } = useSiteContent();
+  const { verifyEmailOtpLogin, loginWithEmailPassword } = useSiteContent();
   const [loginMode, setLoginMode] = useState('otp'); // 'otp' | 'password'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -215,25 +215,33 @@ function AdminLogin() {
       setError('Please enter your primary authorized support email.');
       return;
     }
-    if (loginMode === 'password' && !password) {
-      setError('Please enter your admin password.');
+    if (loginMode === 'password') {
+      if (!password) {
+        setError('Please enter your admin password.');
+        return;
+      }
+      setBusy(true);
+      setError('');
+      setInfoMsg('');
+      const res = await loginWithEmailPassword(cleanEmail, password);
+      setBusy(false);
+      if (!res?.ok) {
+        setError(res?.message || 'Invalid email or password.');
+      }
       return;
     }
     setBusy(true);
     setError('');
     setInfoMsg('');
     try {
-      const res =
-        loginMode === 'password'
-          ? await cmsApi.requestPasswordOtp(cleanEmail, password)
-          : await cmsApi.requestEmailOtp(cleanEmail);
+      const res = await cmsApi.requestEmailOtp(cleanEmail);
       setOtpSent(true);
       setMaskedInbox(res.maskedInbox || 'su****@****usa.org');
       setOtpDigits(['', '', '', '', '', '']);
       setInfoMsg(res.message || `A fresh 6-digit OTP has been sent to ${res.maskedInbox || 'su****@****usa.org'}.`);
       setTimeout(() => otpRefs.current[0]?.focus(), 80);
     } catch (err) {
-      setError(err?.message || 'Could not verify credentials or send OTP.');
+      setError(err?.message || 'Could not send OTP to this email.');
     } finally {
       setBusy(false);
     }
@@ -310,8 +318,8 @@ function AdminLogin() {
           <div className="as-auth-brand__copy">
             <h2>Vyoma USA Executive Portal</h2>
             <p>
-              Protected by single-email access and mandatory 2FA verification. Sign in with your authorized support email
-              via OTP or Password + OTP.
+              Protected by single-email access and 1-hour session security. Sign in with your primary support email via
+              6-Digit OTP or Password.
             </p>
           </div>
 
@@ -322,24 +330,24 @@ function AdminLogin() {
             </li>
             <li>
               <Icon name="mail" size={16} />
-              <span>Mandatory 6-digit OTP on every login</span>
+              <span>Sign in via Email + OTP or Email + Password</span>
             </li>
             <li>
               <Icon name="clock" size={16} />
-              <span>5-minute expiry, lockout &amp; session revocation</span>
+              <span>1-hour session timeout &amp; OTP-verified settings</span>
             </li>
           </ul>
         </div>
 
-        {/* Right Dual Auth (Email+OTP or Password+OTP) Form Panel */}
+        {/* Right Dual Auth (Email+OTP or Email+Password) Form Panel */}
         <div className="as-auth-panel">
-          <div className="as-auth-step">
-            <span className={!otpSent ? 'is-active' : 'is-done'}>
-              {loginMode === 'password' ? '1. Email & Password' : '1. Support Email'}
-            </span>
-            <i aria-hidden="true" />
-            <span className={otpSent ? 'is-active' : ''}>2. 6-Digit OTP</span>
-          </div>
+          {loginMode === 'otp' && (
+            <div className="as-auth-step">
+              <span className={!otpSent ? 'is-active' : 'is-done'}>1. Support Email</span>
+              <i aria-hidden="true" />
+              <span className={otpSent ? 'is-active' : ''}>2. 6-Digit OTP</span>
+            </div>
+          )}
 
           {!otpSent && (
             <div className="as-seg" role="tablist" aria-label="Sign-in method" style={{ marginBottom: '0.95rem', width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
@@ -367,7 +375,7 @@ function AdminLogin() {
                   setInfoMsg('');
                 }}
               >
-                Password + OTP
+                Email + Password
               </button>
             </div>
           )}
@@ -377,7 +385,7 @@ function AdminLogin() {
             <p>
               {!otpSent
                 ? loginMode === 'password'
-                  ? 'Enter your primary support email and admin password. A 6-digit OTP will still be sent to verify your login.'
+                  ? 'Sign in directly with your primary support email and admin password (no OTP required).'
                   : 'Enter your primary authorized support email address to receive a fresh 6-digit sign-in code.'
                 : `For your 6-digit OTP, check the primary support email: ${maskedInbox || 'su****@****usa.org'}`}
             </p>
@@ -452,10 +460,10 @@ function AdminLogin() {
                 <span>
                   {busy
                     ? loginMode === 'password'
-                      ? 'Verifying & Sending OTP…'
+                      ? 'Signing In…'
                       : 'Sending 6-Digit Code…'
                     : loginMode === 'password'
-                      ? 'Verify Password & Send OTP'
+                      ? 'Sign In with Password'
                       : 'Send 6-Digit OTP'}
                 </span>
                 <Icon name="arrow" size={15} />
@@ -3845,14 +3853,15 @@ export default function AdminPanel() {
               <div className="as-card">
                 <div className="as-card__head">
                   <div>
-                    <h2>Admin Login Password (Password + OTP 2FA)</h2>
+                    <h2>Admin Login Password (Direct Email + Password Sign-In)</h2>
                     <p className="as-muted" style={{ margin: '0.2rem 0 0', fontSize: '0.84rem' }}>
-                      Set or update your Admin password right here. Even with Password Login enabled, a fresh{' '}
-                      <strong>6-digit OTP sent to {secProfile.maskedEmail}</strong> is still required on every login.
+                      Set or update your Admin password here (verified with a 6-digit Security OTP sent to{' '}
+                      <strong>{secProfile.maskedEmail}</strong>). Once set, you can sign in directly with Email + Password
+                      (no OTP needed at login) or with Email + OTP.
                     </p>
                   </div>
                   <span className={`as-mode-tag${secProfile.passwordLoginEnabled ? ' is-live' : ''}`}>
-                    {secProfile.passwordLoginEnabled ? '● Password + OTP Enabled' : '○ Not Set Yet (OTP-Only)'}
+                    {secProfile.passwordLoginEnabled ? '● Password Login Enabled' : '○ Not Set Yet (OTP-Only)'}
                   </span>
                 </div>
 

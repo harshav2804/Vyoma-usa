@@ -73,8 +73,8 @@ export const cmsApi = {
       method: 'POST',
       body: JSON.stringify({ email, otp }),
     }),
-  requestPasswordOtp: (email, password) =>
-    apiRequest('/auth/password-otp/request', {
+  loginWithPassword: (email, password) =>
+    apiRequest('/auth/password-login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
