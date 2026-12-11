@@ -162,6 +162,20 @@ export const cmsApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  submitZelleClaim: (payload) =>
+    apiRequest('/donations/zelle/claim', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  verifyZelleDonation: (id) =>
+    apiRequest(`/donations/${encodeURIComponent(id)}/verify-zelle`, {
+      method: 'POST',
+    }),
+  rejectZelleDonation: (id, reason = '') =>
+    apiRequest(`/donations/${encodeURIComponent(id)}/reject-zelle`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
   getDonations: () => apiRequest('/donations'),
   syncEdmingleStats: () => apiRequest('/edmingle/stats?refresh=1'),
   getLiveFreeCourses: () => apiRequest('/edmingle/free-courses'),

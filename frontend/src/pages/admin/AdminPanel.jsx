@@ -2097,38 +2097,136 @@ export default function AdminPanel() {
                   </p>
                 ) : (
                   <div className="as-stack-sm">
-                    {donations.map((d) => (
-                      <div className="as-item-card" key={d._id || d.receiptNumber}>
-                        <div className="as-item-card__head">
-                          <div>
-                            <strong>
-                              {d.donorName} — ${Number(d.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}{' '}
-                              {d.currency || 'USD'}
-                            </strong>
-                            <div className="as-muted" style={{ fontSize: '0.82rem', marginTop: '0.15rem' }}>
-                              Receipt <code>{d.receiptNumber}</code> · {d.donorEmail} ·{' '}
-                              {d.createdAt ? new Date(d.createdAt).toLocaleString() : ''}
+                    {donations.map((d) => {
+                      const isZelle = String(d.provider || '').toLowerCase() === 'zelle';
+                      const st = String(d.status || 'COMPLETED').toUpperCase();
+                      const isPending = st === 'PENDING_VERIFICATION';
+                      const isRejected = st === 'REJECTED';
+                      const isCompleted = st === 'COMPLETED';
+                      return (
+                        <div className="as-item-card" key={d._id || d.receiptNumber}>
+                          <div className="as-item-card__head">
+                            <div>
+                              <strong>
+                                {d.donorName} — ${Number(d.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}{' '}
+                                {d.currency || 'USD'}
+                              </strong>
+                              <div className="as-muted" style={{ fontSize: '0.82rem', marginTop: '0.15rem' }}>
+                                <span className="as-pill" style={{ marginRight: 6 }}>
+                                  {isZelle ? 'ZELLE' : 'PAYPAL'}
+                                </span>
+                                Receipt <code>{d.receiptNumber}</code> · {d.donorEmail}
+                                {d.donorPhone ? ` · ${d.donorPhone}` : ''} ·{' '}
+                                {d.createdAt ? new Date(d.createdAt).toLocaleString() : ''}
+                              </div>
+                            </div>
+                            <div className="as-row-actions">
+                              <span
+                                className="as-pill"
+                                style={{
+                                  background: isPending ? '#FEF3C7' : isRejected ? '#FEE2E2' : '#DCFCE7',
+                                  color: isPending ? '#92400E' : isRejected ? '#991B1B' : '#166534',
+                                }}
+                              >
+                                {isPending ? 'Pending Zelle Match' : isRejected ? 'Rejected' : 'Verified · Completed'}
+                              </span>
+
+                              {d.proofUrl && (
+                                <a
+                                  href={d.proofUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="as-btn as-btn--soft"
+                                >
+                                  View Proof
+                                </a>
+                              )}
+
+                              {isCompleted && (
+                                <a
+                                  href={cmsApi.getReceiptPdfUrl(d.receiptNumber)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="as-btn as-btn--soft"
+                                >
+                                  Download PDF
+                                </a>
+                              )}
+
+                              {isZelle && isPending && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="as-btn as-btn--primary"
+                                    onClick={async () => {
+                                      if (
+                                        !window.confirm(
+                                          `Confirm that $${Number(d.amount || 0).toFixed(2)} from "${d.zelleSender || d.donorName}" (Ref: ${d.zelleReference}) matches your Zelle bank statement? This will immediately email the official 501(c)(3) PDF receipt to ${d.donorEmail}.`
+                                        )
+                                      ) {
+                                        return;
+                                      }
+                                      try {
+                                        const res = await cmsApi.verifyZelleDonation(d._id);
+                                        flash(res?.message || 'Zelle verified & PDF receipt emailed!');
+                                        loadDonations();
+                                      } catch (err) {
+                                        flash(err?.message || 'Verification failed.');
+                                      }
+                                    }}
+                                  >
+                                    Verify Match &amp; Email Receipt
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="as-btn as-btn--danger"
+                                    onClick={async () => {
+                                      if (!window.confirm(`Reject Zelle receipt request ${d.receiptNumber}? No PDF receipt will be issued.`)) return;
+                                      try {
+                                        const res = await cmsApi.rejectZelleDonation(d._id);
+                                        flash(res?.message || 'Zelle request rejected.');
+                                        loadDonations();
+                                      } catch (err) {
+                                        flash(err?.message || 'Could not reject.');
+                                      }
+                                    }}
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </div>
-                          <div className="as-row-actions">
-                            <span className="as-pill">{d.status || 'COMPLETED'}</span>
-                            <a
-                              href={cmsApi.getReceiptPdfUrl(d.receiptNumber)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="as-btn as-btn--soft"
-                            >
-                              Download PDF
-                            </a>
+
+                          <div className="as-muted" style={{ fontSize: '0.8rem', lineHeight: 1.5 }}>
+                            {isZelle ? (
+                              <>
+                                Zelle Ref: <code>{d.zelleReference || '—'}</code> · Date:{' '}
+                                <strong>{d.zelleDate || '—'}</strong> · Sender:{' '}
+                                <strong>{d.zelleSender || '—'}</strong>
+                                {d.donorAddress ? ` · Address: ${d.donorAddress}` : ''} · Email Receipt:{' '}
+                                <strong>
+                                  {d.emailSent
+                                    ? 'Sent ✓'
+                                    : isPending
+                                      ? 'Locked until verified'
+                                      : isRejected
+                                        ? 'Blocked (Rejected)'
+                                        : 'Not sent'}
+                                </strong>
+                              </>
+                            ) : (
+                              <>
+                                PayPal Ref: <code>{d.paypalCaptureId || d.paypalOrderId || '—'}</code>
+                                {d.donorAddress ? ` · Address: ${d.donorAddress}` : ''} · Email Receipt:{' '}
+                                <strong>{d.emailSent ? 'Sent ✓' : 'Not sent'}</strong>
+                              </>
+                            )}
+                            {d.note ? ` · Note: "${d.note}"` : ''}
                           </div>
                         </div>
-                        <div className="as-muted" style={{ fontSize: '0.8rem' }}>
-                          PayPal Ref: <code>{d.paypalCaptureId || d.paypalOrderId || '—'}</code> · Email Receipt:{' '}
-                          <strong>{d.emailSent ? 'Sent ✓' : 'Not sent (SMTP pending)'}</strong>
-                          {d.note ? ` · Note: "${d.note}"` : ''}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

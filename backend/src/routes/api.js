@@ -1417,7 +1417,132 @@ router.post('/donations/paypal/capture-order', async (req, res) => {
   }
 });
 
-// Public: Download official 501(c)(3) PDF Receipt by Receipt Number
+// Public: Submit Compulsory Zelle Receipt Verification Claim (PDF receipt locked until Admin verifies bank match)
+router.post('/donations/zelle/claim', async (req, res) => {
+  try {
+    const ip = getClientIp(req);
+    const spamCheck = await evaluateSubmissionSpam({
+      ip,
+      body: {
+        name: req.body?.donorName,
+        email: req.body?.donorEmail,
+        message: req.body?.note,
+        website: req.body?.website,
+        formRenderedAt: req.body?.formRenderedAt,
+      },
+      path: '/api/donations/zelle/claim',
+      userAgent: req.headers['user-agent'] || '',
+    });
+    if (spamCheck.blocked) {
+      return res.status(spamCheck.status || 400).json({ ok: false, message: spamCheck.reason });
+    }
+
+    const donorName = sanitizePlainText(req.body?.donorName, 140);
+    const donorEmail = sanitizePlainText(req.body?.donorEmail, 160).toLowerCase();
+    const donorPhone = sanitizePlainText(req.body?.donorPhone, 40);
+    const donorAddress = sanitizePlainText(req.body?.donorAddress, 300);
+    const amount = Number(req.body?.amount);
+    const zelleDate = sanitizePlainText(req.body?.zelleDate, 40);
+    const zelleReference = sanitizePlainText(req.body?.zelleReference, 120);
+    const zelleSender = sanitizePlainText(req.body?.zelleSender, 140);
+    const proofUrl = sanitizePlainText(req.body?.proofUrl, 500);
+    const note = sanitizePlainText(req.body?.note, 400);
+
+    if (
+      !donorName ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(donorEmail) ||
+      !donorPhone ||
+      !donorAddress ||
+      !Number.isFinite(amount) ||
+      amount < 1 ||
+      amount > 100000 ||
+      !zelleDate ||
+      !zelleReference ||
+      !zelleSender ||
+      !proofUrl
+    ) {
+      return res.status(400).json({
+        ok: false,
+        message:
+          'All fields are compulsory to request a Zelle 501(c)(3) receipt: Full Name, Email, Contact Number, Mailing Address, Amount, Transfer Date, Zelle Confirmation/Reference #, Sender Name/Bank, and Payment Proof screenshot.',
+      });
+    }
+
+    const receiptNumber = await nextReceiptNumber();
+    const record = {
+      receiptNumber,
+      donorName,
+      donorEmail,
+      donorPhone,
+      donorAddress,
+      amount: Number(amount.toFixed(2)),
+      currency: 'USD',
+      frequency: 'one-time',
+      provider: 'zelle',
+      zelleReference,
+      zelleDate,
+      zelleSender,
+      proofUrl,
+      status: 'PENDING_VERIFICATION',
+      note,
+      emailSent: false,
+      emailError: '',
+    };
+
+    let saved = record;
+    if (isDbConnected()) {
+      const doc = await Donation.create(record);
+      saved = doc.toObject();
+    } else {
+      const store = readLocalStore();
+      saved = { _id: `zelle-${Date.now()}`, ...record, createdAt: new Date().toISOString() };
+      store.donations = [saved, ...(store.donations || [])];
+      writeLocalStore(store);
+    }
+
+    // Alert Vyoma USA support team to verify bank match in /vyomaadmin
+    const supportTo = (process.env.DONATION_NOTIFY_EMAIL || process.env.SMTP_USER || 'support@vyomausa.org').trim();
+    if (isEmailConfigured() && supportTo) {
+      sendMailSafe({
+        from: getDefaultFrom('Vyoma USA Donations'),
+        to: supportTo,
+        replyTo: donorEmail,
+        subject: `[Action Required] Verify Zelle Receipt Request — ${donorName} ($${record.amount.toFixed(2)})`,
+        text: [
+          `New Zelle 501(c)(3) Receipt Verification Request (${receiptNumber}):`,
+          ``,
+          `Donor: ${donorName} (${donorEmail})`,
+          `Phone: ${donorPhone}`,
+          `Address: ${donorAddress}`,
+          `Amount: $${record.amount.toFixed(2)} USD`,
+          `Transfer Date: ${zelleDate}`,
+          `Zelle Reference #: ${zelleReference}`,
+          `Sender Bank / Name: ${zelleSender}`,
+          `Proof Screenshot: ${proofUrl}`,
+          note ? `Note: ${note}` : '',
+          ``,
+          `Open /vyomaadmin -> Donations & Invoices to verify against your Zelle bank statement and issue the official PDF receipt.`,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      }).catch((e) => console.warn('[Mailer] Zelle admin alert failed:', e.message));
+    }
+
+    return res.status(201).json({
+      ok: true,
+      donation: {
+        receiptNumber: saved.receiptNumber,
+        status: saved.status,
+        amount: saved.amount,
+      },
+      message: `Zelle verification request (${saved.receiptNumber}) submitted! Once Vyoma USA matches your transfer in our bank statement, your official 501(c)(3) PDF tax receipt will be emailed to ${donorEmail}.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'Could not submit Zelle receipt request.' });
+  }
+});
+
+// Public: Download official 501(c)(3) PDF Receipt by Receipt Number (strictly COMPLETED donations only)
 router.get('/donations/:receiptNumber/receipt.pdf', async (req, res) => {
   try {
     const receiptNumber = String(req.params.receiptNumber || '').trim();
@@ -1433,6 +1558,13 @@ router.get('/donations/:receiptNumber/receipt.pdf', async (req, res) => {
       return res.status(404).json({ ok: false, message: 'Donation receipt not found' });
     }
 
+    if (String(donation.status || '').toUpperCase() !== 'COMPLETED') {
+      return res.status(403).json({
+        ok: false,
+        message: 'This receipt is pending bank verification by Vyoma USA and cannot be downloaded until confirmed.',
+      });
+    }
+
     const pdfBuf = await generateDonationReceiptPdf(donation);
     res.set('Content-Type', 'application/pdf');
     res.set('Content-Disposition', `attachment; filename="Vyoma-USA-Receipt-${receiptNumber}.pdf"`);
@@ -1440,6 +1572,105 @@ router.get('/donations/:receiptNumber/receipt.pdf', async (req, res) => {
     return res.send(pdfBuf);
   } catch (err) {
     return res.status(500).json({ ok: false, message: err.message || 'Failed to generate receipt PDF' });
+  }
+});
+
+// Admin: Verify a Pending Zelle Donation Match & Automatically Email Official 501(c)(3) PDF Receipt
+router.post('/donations/:id/verify-zelle', authenticate, async (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    let donation = null;
+    if (isDbConnected()) {
+      donation = await Donation.findById(id);
+    } else {
+      const store = readLocalStore();
+      donation = (store.donations || []).find((d) => String(d._id) === id) || null;
+    }
+
+    if (!donation) {
+      return res.status(404).json({ ok: false, message: 'Donation record not found.' });
+    }
+
+    const verifiedAt = new Date();
+    const verifiedBy = req.admin?.username || 'support@vyomausa.org';
+    const plainObj = typeof donation.toObject === 'function' ? donation.toObject() : { ...donation };
+    const updatedForPdf = {
+      ...plainObj,
+      status: 'COMPLETED',
+      verifiedBy,
+      verifiedAt,
+    };
+
+    let emailSent = false;
+    let emailError = '';
+    try {
+      const pdfBuf = await generateDonationReceiptPdf(updatedForPdf);
+      if (updatedForPdf.donorEmail) {
+        const mailRes = await sendThankYouEmail(updatedForPdf, pdfBuf);
+        emailSent = Boolean(mailRes?.sent);
+        if (!mailRes?.sent && mailRes?.reason) emailError = mailRes.reason;
+      }
+    } catch (mailErr) {
+      emailSent = false;
+      emailError = mailErr.message || 'Email delivery failed';
+    }
+
+    let saved;
+    if (isDbConnected()) {
+      donation.status = 'COMPLETED';
+      donation.verifiedBy = verifiedBy;
+      donation.verifiedAt = verifiedAt;
+      donation.emailSent = emailSent;
+      donation.emailError = emailError;
+      await donation.save();
+      saved = donation.toObject();
+    } else {
+      const store = readLocalStore();
+      store.donations = (store.donations || []).map((d) =>
+        String(d._id) === id
+          ? { ...d, status: 'COMPLETED', verifiedBy, verifiedAt: verifiedAt.toISOString(), emailSent, emailError }
+          : d
+      );
+      writeLocalStore(store);
+      saved = store.donations.find((d) => String(d._id) === id);
+    }
+
+    return res.json({
+      ok: true,
+      donation: saved,
+      message: emailSent
+        ? `Zelle transfer verified! Official 501(c)(3) PDF receipt emailed to ${saved.donorEmail}.`
+        : `Zelle transfer verified! PDF receipt is now unlocked for download (${emailError || 'SMTP skipped'}).`,
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'Failed to verify Zelle donation.' });
+  }
+});
+
+// Admin: Reject a Non-Matching Zelle Receipt Request
+router.post('/donations/:id/reject-zelle', authenticate, async (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    const reason = sanitizePlainText(req.body?.reason || 'Transfer details did not match Vyoma USA Zelle records.', 240);
+    let saved = null;
+    if (isDbConnected()) {
+      saved = await Donation.findByIdAndUpdate(
+        id,
+        { $set: { status: 'REJECTED', emailError: reason, verifiedBy: req.admin?.username || 'admin', verifiedAt: new Date() } },
+        { new: true }
+      ).lean();
+    } else {
+      const store = readLocalStore();
+      store.donations = (store.donations || []).map((d) =>
+        String(d._id) === id ? { ...d, status: 'REJECTED', emailError: reason } : d
+      );
+      writeLocalStore(store);
+      saved = store.donations.find((d) => String(d._id) === id) || null;
+    }
+    if (!saved) return res.status(404).json({ ok: false, message: 'Donation record not found.' });
+    return res.json({ ok: true, donation: saved, message: 'Zelle request rejected. No PDF receipt will be issued.' });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'Failed to reject Zelle request.' });
   }
 });
 

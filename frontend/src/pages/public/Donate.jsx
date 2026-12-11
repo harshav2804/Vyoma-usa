@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Icon from '../../components/common/Icon';
 import { CountUpNumber, ScrollProgressBar } from '../../components/common/MotionBits';
 import PayPalDonateBox, { PENDING_DONATION_KEY } from '../../components/public/PayPalDonateBox';
+import ZelleReceiptForm from '../../components/public/ZelleReceiptForm';
 import DonationThankYouModal from '../../components/public/DonationThankYouModal';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { cmsApi } from '../../services/cmsApi';
@@ -524,7 +525,7 @@ export default function Donate() {
                     <Icon name={copiedKey === 'zelle' ? 'check' : 'copy'} size={15} />
                     <span>{copiedKey === 'zelle' ? 'Zelle Number Copied!' : `Copy ${ORG.zelle}`}</span>
                   </button>
-                  <p className="dn-fine">Include your email in the Zelle memo if you’d like a 501(c)(3) receipt emailed.</p>
+                  <ZelleReceiptForm defaultAmount={selectedAmountNumber} />
                 </div>
               ) : (
                 <div className="dn-panel-box">

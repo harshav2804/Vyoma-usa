@@ -286,12 +286,20 @@ function generateDonationReceiptPdf(donation) {
         }
       };
 
-      const isCash = provider === 'cash';
+      const isZelle = provider === 'zelle';
       const isCheque = provider === 'cheque' || provider === 'check';
-      const isWire = provider === 'wire' || provider === 'zelle' || provider === 'bank';
-      const isPaypal = !isCash && !isCheque && !isWire;
+      const isWire = provider === 'wire' || provider === 'bank';
+      const isPaypal = !isZelle && !isCheque && !isWire;
+      const zelleRef = donation.zelleReference || txRef || '';
 
-      drawCheckRow(isCash, 'Cash', isCash ? `${amountShort} USD` : '', payY + 34);
+      drawCheckRow(
+        isZelle,
+        'Zelle',
+        isZelle
+          ? `${amountShort} USD  ${zelleRef ? `|  Ref: ${zelleRef}` : '|  Verified'}`
+          : '....................................................................................',
+        payY + 34
+      );
       drawCheckRow(
         isCheque,
         'Cheque (Cheque No. ............................................) (Subject to Realisation)',
@@ -300,8 +308,8 @@ function generateDonationReceiptPdf(donation) {
       );
       drawCheckRow(
         isWire,
-        'Wire Transfer / Zelle',
-        isWire ? txRef || 'Confirmed Transfer' : '..................................................................',
+        'Wire Transfer',
+        isWire ? txRef || 'Confirmed Transfer' : '..........................................................................',
         payY + 78
       );
       drawCheckRow(
