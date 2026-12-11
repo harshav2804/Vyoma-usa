@@ -1,0 +1,25 @@
+const mongoose = require('mongoose');
+
+const donationSchema = new mongoose.Schema(
+  {
+    receiptNumber: { type: String, required: true, unique: true, index: true },
+    donorName: { type: String, required: true, trim: true },
+    donorEmail: { type: String, required: true, trim: true, lowercase: true },
+    donorPhone: { type: String, default: '', trim: true },
+    amount: { type: Number, required: true, min: 1 },
+    currency: { type: String, default: 'USD', uppercase: true },
+    frequency: { type: String, default: 'one-time' },
+    provider: { type: String, default: 'paypal' },
+    paypalOrderId: { type: String, default: '', index: true },
+    paypalCaptureId: { type: String, default: '' },
+    payerId: { type: String, default: '' },
+    status: { type: String, default: 'COMPLETED' },
+    note: { type: String, default: '', trim: true },
+    emailSent: { type: Boolean, default: false },
+    emailError: { type: String, default: '' },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('Donation', donationSchema);
+

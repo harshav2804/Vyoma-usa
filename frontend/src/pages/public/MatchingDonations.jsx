@@ -60,7 +60,6 @@ function LogoMark({ company }) {
 export default function MatchingDonations() {
   const { content } = useSiteContent();
   const ORG = content.org;
-  const LINKS = content.links;
   const companies = useMemo(
     () =>
       Array.isArray(content.matchingCompanies) && content.matchingCompanies.length > 0
@@ -84,7 +83,12 @@ export default function MatchingDonations() {
   const [sendErr, setSendErr] = useState('');
 
   const employerName = selected ? selected.name : customCompany.trim() || 'Your Employer';
-  const totalImpact = amount * (ratio + 1);
+  const hasEmployer = Boolean(selected || customCompany.trim());
+  const safeAmount = Math.max(1, Number(amount) || 100);
+  const totalImpact = safeAmount * (ratio + 1);
+  const donateWithAmountUrl = `/donate?amount=${encodeURIComponent(safeAmount)}&employer=${encodeURIComponent(
+    employerName
+  )}#give-now`;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -102,32 +106,79 @@ export default function MatchingDonations() {
     setTimeout(() => setCopied(''), 2000);
   };
 
-  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
-    ORG.email
-  )}&su=${encodeURIComponent(`Matching Donation Receipt — ${employerName}`)}&body=${encodeURIComponent(
-    `Namaste Vyoma USA Team,\n\nI have submitted a matching donation through ${employerName}.\n\nName: ${
-      form.name || ''
-    }\nAmount: $${amount}\n\n(Please find my confirmation screenshot attached.)\n\nThank you!`
-  )}`;
+  const [formRenderedAt] = useState(() => Date.now());
+  const [hpWebsite, setHpWebsite] = useState('');
+  const [claimExtra, setClaimExtra] = useState({
+    employeePhone: '',
+    employeeAddress: '',
+    donationDate: new Date().toISOString().slice(0, 10),
+    receiptNumber: '',
+    hrName: '',
+    hrEmail: '',
+    proofUrl: '',
+    proofFilename: '',
+  });
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const [createdClaim, setCreatedClaim] = useState(null);
+
+  const handleProofFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingProof(true);
+    setSendErr('');
+    try {
+      const res = await cmsApi.uploadMatchingProof(file);
+      setClaimExtra((p) => ({ ...p, proofUrl: res.url || '', proofFilename: res.filename || file.name }));
+    } catch (err) {
+      setSendErr(err?.message || 'Could not upload proof file (max 5 MB PNG/JPG/PDF).');
+    } finally {
+      setUploadingProof(false);
+      e.target.value = '';
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.email.trim() || sending) return;
+    if (sending) return;
+    if (
+      !form.name.trim() ||
+      !form.email.trim() ||
+      !claimExtra.employeePhone.trim() ||
+      !claimExtra.employeeAddress.trim() ||
+      !claimExtra.donationDate ||
+      !claimExtra.receiptNumber.trim() ||
+      !claimExtra.hrName.trim() ||
+      !claimExtra.hrEmail.trim() ||
+      !claimExtra.proofUrl
+    ) {
+      setSendErr('Please fill in all required fields and upload your confirmation screenshot or PDF receipt.');
+      return;
+    }
     setSending(true);
     setSendErr('');
     try {
-      await cmsApi.submitJoinUs({
-        name: form.name.trim(),
-        email: form.email.trim(),
-        location: employerName,
-        pathway: `Matching Donation — ${employerName}`,
-        message: `Employer: ${employerName}\nEstimated Gift: $${amount} (${ratio}:1 match)\nNotes: ${
-          form.notes.trim() || 'Submitted for receipt confirmation.'
-        }`,
+      const res = await cmsApi.submitMatchingClaim({
+        employeeName: form.name.trim(),
+        employeeEmail: form.email.trim(),
+        employeePhone: claimExtra.employeePhone.trim(),
+        employeeAddress: claimExtra.employeeAddress.trim(),
+        employerName,
+        matchingPortal: selected?.program || 'Corporate HR / Portal',
+        donationAmount: amount,
+        matchRatio: ratio,
+        donationDate: claimExtra.donationDate,
+        receiptNumber: claimExtra.receiptNumber.trim(),
+        proofUrl: claimExtra.proofUrl,
+        hrName: claimExtra.hrName.trim(),
+        hrEmail: claimExtra.hrEmail.trim(),
+        notes: form.notes.trim(),
+        website: hpWebsite,
+        formRenderedAt,
       });
+      setCreatedClaim(res?.claim || null);
       setSent(true);
     } catch (err) {
-      setSendErr(err?.message || 'Could not submit right now. Please use Open in Gmail below.');
+      setSendErr(err?.message || 'Could not submit right now. Please try again.');
     } finally {
       setSending(false);
     }
@@ -155,9 +206,9 @@ export default function MatchingDonations() {
         {/* 3-Tab Stepper */}
         <div className="mwiz-stepper" role="tablist" aria-label="Matching donation steps">
           {[
-            { id: 1, title: 'Check Your Company' },
-            { id: 2, title: 'Copy EIN & Donate' },
-            { id: 3, title: 'Confirm Receipt' },
+            { id: 1, title: 'Employer & Amount' },
+            { id: 2, title: 'Donate & Copy EIN' },
+            { id: 3, title: 'Verify & Notify HR' },
           ].map((s) => {
             const isActive = step === s.id;
             const isDone = step > s.id;
@@ -181,13 +232,13 @@ export default function MatchingDonations() {
 
         {/* Focused Single Card Body */}
         <div className="mwiz-card">
-          {/* TAB 1: CHECK YOUR COMPANY */}
+          {/* TAB 1: EMPLOYER & MATCH AMOUNT */}
           {step === 1 && (
             <div className="mwiz-panel">
               <div className="mwiz-panel__top">
                 <div>
-                  <h2>Find your employer</h2>
-                  <p>Select from 22 verified U.S. companies, or continue with any company’s CSR portal.</p>
+                  <h2>1. Select your employer &amp; gift amount</h2>
+                  <p>Pick from 22+ verified U.S. employers or type your own company name, then choose your gift amount.</p>
                 </div>
                 <input
                   type="search"
@@ -202,7 +253,7 @@ export default function MatchingDonations() {
               {filtered.length === 0 ? (
                 <div className="mwiz-custom">
                   <p>
-                    <strong>{query}</strong> isn’t listed yet—most U.S. companies still match 501(c)(3) charities using
+                    <strong>{query}</strong> isn’t listed yet — most U.S. companies still match 501(c)(3) charities using
                     EIN <strong>{ORG.ein}</strong>.
                   </p>
                   <button
@@ -211,11 +262,11 @@ export default function MatchingDonations() {
                     onClick={() => {
                       setSelected(null);
                       setCustomCompany(query.trim());
-                      setStep(2);
+                      setQuery('');
                     }}
                   >
-                    <span>Continue with “{query}”</span>
-                    <Icon name="arrow" size={15} />
+                    <span>Use “{query}” as My Employer</span>
+                    <Icon name="check" size={15} />
                   </button>
                 </div>
               ) : (
@@ -248,59 +299,175 @@ export default function MatchingDonations() {
                 </div>
               )}
 
+              {/* Custom company input + Amount & Ratio calculator */}
+              <div className="mwiz-split" style={{ marginTop: '1.1rem' }}>
+                <div className="mwiz-box">
+                  <h3>Don’t see your company?</h3>
+                  <p className="mwiz-box__sub">
+                    Enter your employer’s name below — any U.S. company offering 501(c)(3) matching can match gifts to{' '}
+                    <strong>{ORG.legalName}</strong>.
+                  </p>
+                  <input
+                    type="text"
+                    className="mwiz-search"
+                    style={{ width: '100%' }}
+                    value={customCompany}
+                    onChange={(e) => {
+                      setSelected(null);
+                      setCustomCompany(e.target.value);
+                    }}
+                    placeholder="Type your company name (e.g., Amazon, Meta, Deloitte)"
+                    aria-label="Custom employer name"
+                  />
+                </div>
+
+                <div className="mwiz-box mwiz-box--tint">
+                  <h3>Calculate your matched impact</h3>
+                  <div className="mwiz-amounts">
+                    {[50, 100, 250, 500].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        className={safeAmount === v ? 'is-active' : ''}
+                        onClick={() => setAmount(v)}
+                      >
+                        ${v}
+                      </button>
+                    ))}
+                    <input
+                      type="number"
+                      min="1"
+                      max="100000"
+                      value={amount}
+                      onChange={(e) => setAmount(Math.max(1, Number(e.target.value) || 0))}
+                      aria-label="Custom donation amount in USD"
+                      style={{
+                        width: 92,
+                        padding: '0.45rem 0.6rem',
+                        borderRadius: 10,
+                        border: '1px solid rgba(7,86,166,0.22)',
+                        fontWeight: 700,
+                        color: '#0756A6',
+                        background: '#FFFFFF',
+                      }}
+                    />
+                  </div>
+                  <div className="mwiz-ratios">
+                    {[1, 2, 3].map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        className={ratio === r ? 'is-active' : ''}
+                        onClick={() => setRatio(r)}
+                      >
+                        {r}:1 Match
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mwiz-total">
+                    <span>
+                      Your <strong>${safeAmount.toLocaleString('en-US')}</strong> + {employerName}{' '}
+                      <strong>+${(safeAmount * ratio).toLocaleString('en-US')}</strong>
+                    </span>
+                    <strong>${totalImpact.toLocaleString('en-US')} total</strong>
+                  </div>
+                </div>
+              </div>
+
               <div className="mwiz-foot">
                 <button
                   type="button"
                   className="mwiz-link-btn"
-                  onClick={() => {
-                    setSelected(null);
-                    setCustomCompany('');
-                    setStep(2);
-                  }}
+                  onClick={() => setStep(3)}
                 >
-                  My company isn’t listed — continue anyway
+                  Already donated to Vyoma USA? Skip straight to Step 3 →
                 </button>
                 <button
                   type="button"
                   className="mwiz-btn mwiz-btn--primary"
+                  disabled={!hasEmployer}
                   onClick={() => setStep(2)}
                 >
-                  <span>Continue with {employerName}</span>
+                  <span>Continue with {employerName} (${safeAmount})</span>
                   <Icon name="arrow" size={15} />
                 </button>
               </div>
             </div>
           )}
 
-          {/* TAB 2: COPY EIN & DONATE */}
+          {/* TAB 2: DONATE FIRST, THEN COPY EIN FOR PORTAL */}
           {step === 2 && (
             <div className="mwiz-panel">
               <div className="mwiz-panel__top">
                 <div className="mwiz-selected-chip">
                   {selected && <LogoMark company={selected} />}
                   <div>
-                    <small>Selected Employer</small>
-                    <strong>{employerName}</strong>
+                    <small>Selected Employer · {ratio}:1 Match</small>
+                    <strong>
+                      {employerName} — Your ${safeAmount.toLocaleString('en-US')} → ${totalImpact.toLocaleString('en-US')} Total Impact
+                    </strong>
                   </div>
                 </div>
                 <button type="button" className="mwiz-link-btn" onClick={() => setStep(1)}>
-                  Change company
+                  Change company / amount
                 </button>
               </div>
 
               <div className="mwiz-split">
-                {/* Left: Copy Portal Details */}
-                <div className="mwiz-box">
-                  <h3>1. Copy these details for your portal</h3>
+                {/* Left (FIRST): Donate & Get Official 501(c)(3) Receipt */}
+                <div className="mwiz-box mwiz-box--tint">
+                  <h3>Part A — Make your ${safeAmount.toLocaleString('en-US')} donation first</h3>
                   <p className="mwiz-box__sub">
-                    Search <strong>{ORG.legalName}</strong> in Benevity, YourCause, or your HR portal. If multiple
-                    entries appear, pick <strong>EIN {ORG.ein}</strong>.
+                    Donate on Vyoma USA’s official checkout with <strong>${safeAmount.toLocaleString('en-US')}</strong>{' '}
+                    pre-filled. You’ll receive your official <strong>501(c)(3) PDF Tax Receipt &amp; Receipt #</strong>{' '}
+                    immediately — needed for your employer’s matching portal.
+                  </p>
+
+                  <div className="mwiz-total">
+                    <span>
+                      Your <strong>${safeAmount.toLocaleString('en-US')}</strong> + {employerName}{' '}
+                      <strong>+${(safeAmount * ratio).toLocaleString('en-US')}</strong>
+                    </span>
+                    <strong>${totalImpact.toLocaleString('en-US')} total</strong>
+                  </div>
+
+                  <a
+                    href={donateWithAmountUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mwiz-btn mwiz-btn--primary mwiz-btn--full"
+                  >
+                    <span>Donate ${safeAmount.toLocaleString('en-US')} Now (Instant 501(c)(3) Receipt)</span>
+                    <Icon name="external" size={15} />
+                  </a>
+
+                  <div className="mwiz-copy-item" style={{ marginTop: '0.75rem', background: '#FFFFFF' }}>
+                    <div>
+                      <small>Or Zero-Fee Zelle Transfer</small>
+                      <strong>{ORG.zelle}</strong>
+                    </div>
+                    <button type="button" onClick={() => copy('zelle', ORG.zelle)}>
+                      {copied === 'zelle' ? 'Copied!' : 'Copy'}
+                    </button>
+                  </div>
+
+                  <p className="mwiz-vol-hint">
+                    Already completed your donation? Keep your receipt handy and complete Part B →
+                  </p>
+                </div>
+
+                {/* Right (SECOND): Copy EIN & Submit in Company Portal */}
+                <div className="mwiz-box">
+                  <h3>Part B — Submit match in {employerName}’s portal</h3>
+                  <p className="mwiz-box__sub">
+                    Log into Benevity, YourCause, CyberGrants, or your HR portal and upload your Vyoma receipt using
+                    these exact 501(c)(3) details:
                   </p>
 
                   <div className="mwiz-copy-stack">
                     <div className="mwiz-copy-item">
                       <div>
-                        <small>Charity Name</small>
+                        <small>Legal Charity Name</small>
                         <strong>{ORG.legalName}</strong>
                       </div>
                       <button type="button" onClick={() => copy('name', ORG.legalName)}>
@@ -320,79 +487,30 @@ export default function MatchingDonations() {
 
                     <div className="mwiz-copy-item">
                       <div>
-                        <small>Zero-Fee Zelle Number</small>
-                        <strong>{ORG.zelle}</strong>
+                        <small>Charity Mailing Address</small>
+                        <strong>{ORG.addressLines.join(' ')}</strong>
                       </div>
-                      <button type="button" onClick={() => copy('zelle', ORG.zelle)}>
-                        {copied === 'zelle' ? 'Copied!' : 'Copy'}
+                      <button type="button" onClick={() => copy('addr', ORG.addressLines.join(' '))}>
+                        {copied === 'addr' ? 'Copied!' : 'Copy'}
                       </button>
                     </div>
                   </div>
-                </div>
-
-                {/* Right: Quick Impact Preview + Donate */}
-                <div className="mwiz-box mwiz-box--tint">
-                  <h3>2. Make your donation</h3>
-                  <div className="mwiz-amounts">
-                    {[50, 100, 250, 500].map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        className={amount === v ? 'is-active' : ''}
-                        onClick={() => setAmount(v)}
-                      >
-                        ${v}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="mwiz-ratios">
-                    {[1, 2, 3].map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        className={ratio === r ? 'is-active' : ''}
-                        onClick={() => setRatio(r)}
-                      >
-                        {r}:1 Match
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="mwiz-total">
-                    <span>
-                      Your <strong>${amount}</strong> + {employerName} <strong>+${amount * ratio}</strong>
-                    </span>
-                    <strong>${totalImpact.toLocaleString('en-US')} total</strong>
-                  </div>
-
-                  <a
-                    href={LINKS.donate}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mwiz-btn mwiz-btn--primary mwiz-btn--full"
-                  >
-                    <span>Donate ${amount} via PayPal</span>
-                    <Icon name="external" size={15} />
-                  </a>
-                  <p className="mwiz-vol-hint">
-                    Volunteering instead? Many employers donate <strong>$25/hr</strong> for volunteer hours logged.
-                  </p>
                 </div>
               </div>
 
               <div className="mwiz-foot">
                 <button type="button" className="mwiz-btn mwiz-btn--outline" onClick={() => setStep(1)}>
-                  ← Back
+                  ← Back to Step 1
                 </button>
                 <button type="button" className="mwiz-btn mwiz-btn--primary" onClick={() => setStep(3)}>
-                  <span>I’ve Donated — Confirm Receipt</span>
+                  <span>I’ve Donated &amp; Submitted — Verify with HR</span>
                   <Icon name="arrow" size={15} />
                 </button>
               </div>
             </div>
           )}
 
-          {/* TAB 3: CONFIRM RECEIPT */}
+          {/* TAB 3: CONFIRM RECEIPT & NOTIFY HR */}
           {step === 3 && (
             <div className="mwiz-panel">
               {sent ? (
@@ -400,30 +518,37 @@ export default function MatchingDonations() {
                   <span className="mwiz-done__icon">
                     <Icon name="check" size={26} />
                   </span>
-                  <h2>Confirmation Logged!</h2>
+                  <h2>Matching Claim Submitted!</h2>
                   <p>
-                    Thank you, <strong>{form.name}</strong>. Your {employerName} matching gift has been received by our
-                    team. We will verify and reply to <strong>{form.email}</strong>.
+                    Thank you, <strong>{form.name}</strong>. Your {employerName} matching gift claim and confirmation
+                    proof have been saved with Vyoma USA.
                   </p>
+                  {createdClaim && (
+                    <div style={{ margin: '1rem auto', maxWidth: 520, padding: '0.9rem 1.05rem', borderRadius: 12, background: '#F5FAFF', border: '1px solid rgba(7,86,166,0.16)', fontSize: '0.88rem', color: '#16324f', textAlign: 'left' }}>
+                      <div>
+                        <strong>Claim Code:</strong> <code>{createdClaim.claimCode}</code> ·{' '}
+                        <strong>Expected Match:</strong> ${Number(createdClaim.expectedMatchAmount || 0).toLocaleString('en-US')} USD
+                      </div>
+                      <div style={{ marginTop: '0.3rem', color: '#0756A6', fontWeight: 700 }}>
+                        {createdClaim.hrEmailSent
+                          ? `✓ Official 1-click 501(c)(3) verification email sent to HR (${createdClaim.hrEmail}).`
+                          : createdClaim.hrEmail
+                          ? `Claim logged as Pending HR Confirmation (${createdClaim.hrEmail}).`
+                          : 'Claim logged and sent to Vyoma USA for verification.'}
+                      </div>
+                    </div>
+                  )}
                   <div className="mwiz-done__btns">
-                    <a
-                      href={gmailUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mwiz-btn mwiz-btn--primary"
-                    >
-                      <span>Attach Screenshot in Gmail</span>
-                      <Icon name="external" size={14} />
-                    </a>
                     <button
                       type="button"
-                      className="mwiz-btn mwiz-btn--outline"
+                      className="mwiz-btn mwiz-btn--primary"
                       onClick={() => {
                         setSent(false);
+                        setCreatedClaim(null);
                         setStep(1);
                       }}
                     >
-                      Start Over
+                      Submit Another Matching Claim
                     </button>
                   </div>
                 </div>
@@ -431,10 +556,10 @@ export default function MatchingDonations() {
                 <>
                   <div className="mwiz-panel__top">
                     <div>
-                      <h2>Send your receipt confirmation</h2>
+                      <h2>3. Log your claim &amp; send HR verification</h2>
                       <p>
-                        Submit your details below (saved directly to Vyoma USA) or attach your screenshot in Gmail to{' '}
-                        <strong>{ORG.email}</strong>.
+                        Enter your donation receipt, contact details, and HR/CSR email below. We’ll save your claim in
+                        Vyoma USA and send your HR head a secure 1-click confirmation link.
                       </p>
                     </div>
                     <button
@@ -448,6 +573,16 @@ export default function MatchingDonations() {
                   </div>
 
                   <form className="mwiz-form" onSubmit={handleSubmit}>
+                    <input
+                      type="text"
+                      name="website"
+                      value={hpWebsite}
+                      onChange={(e) => setHpWebsite(e.target.value)}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none', height: 0, width: 0 }}
+                    />
                     <div className="mwiz-form__row">
                       <label>
                         <span>Your Full Name *</span>
@@ -497,6 +632,103 @@ export default function MatchingDonations() {
                       </label>
                     </div>
 
+                    <div className="mwiz-form__row">
+                      <label>
+                        <span>Phone Number *</span>
+                        <input
+                          type="tel"
+                          required
+                          placeholder="e.g., +1 (513) 555-0192"
+                          value={claimExtra.employeePhone}
+                          onChange={(e) => setClaimExtra((p) => ({ ...p, employeePhone: e.target.value }))}
+                        />
+                      </label>
+                      <label>
+                        <span>Full Mailing Address (Street, City, State, ZIP) *</span>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g., 479 Wilson St, Ferndale, MI 48220"
+                          value={claimExtra.employeeAddress}
+                          onChange={(e) => setClaimExtra((p) => ({ ...p, employeeAddress: e.target.value }))}
+                        />
+                      </label>
+                    </div>
+
+                    <div className="mwiz-form__row">
+                      <label>
+                        <span>Donation Date *</span>
+                        <input
+                          type="date"
+                          required
+                          value={claimExtra.donationDate}
+                          onChange={(e) => setClaimExtra((p) => ({ ...p, donationDate: e.target.value }))}
+                        />
+                      </label>
+                      <label>
+                        <span>Vyoma Receipt / Transaction # *</span>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g., VYOMA-2026-0001"
+                          value={claimExtra.receiptNumber}
+                          onChange={(e) => setClaimExtra((p) => ({ ...p, receiptNumber: e.target.value }))}
+                        />
+                      </label>
+                    </div>
+
+                    <div style={{ padding: '0.95rem 1.05rem', borderRadius: 14, background: '#F5FAFF', border: '1px solid rgba(7,86,166,0.16)', display: 'grid', gap: '0.65rem' }}>
+                      <div style={{ fontSize: '0.84rem', color: '#0756A6' }}>
+                        <strong>HR / Company Head Verification (Required) *</strong>
+                        <p style={{ margin: '0.2rem 0 0', color: '#355474', fontSize: '0.8rem' }}>
+                          We will automatically send your company’s HR or CSR Head a secure 1-click 501(c)(3)
+                          confirmation link so they can verify and approve your corporate match.
+                        </p>
+                      </div>
+                      <div className="mwiz-form__row">
+                        <label>
+                          <span>HR / CSR Contact Name *</span>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g., Sarah Jenkins (HR)"
+                            value={claimExtra.hrName}
+                            onChange={(e) => setClaimExtra((p) => ({ ...p, hrName: e.target.value }))}
+                          />
+                        </label>
+                        <label>
+                          <span>HR / CSR Head Email *</span>
+                          <input
+                            type="email"
+                            required
+                            placeholder="hr-matching@company.com"
+                            value={claimExtra.hrEmail}
+                            onChange={(e) => setClaimExtra((p) => ({ ...p, hrEmail: e.target.value }))}
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <label>
+                      <span>Upload Confirmation Screenshot or PDF Receipt * (max 5 MB)</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                        <input
+                          type="file"
+                          accept="image/*,application/pdf"
+                          required={!claimExtra.proofUrl}
+                          onChange={handleProofFile}
+                          disabled={uploadingProof}
+                          style={{ padding: '0.45rem', background: '#FFFFFF' }}
+                        />
+                        {uploadingProof && <span style={{ fontSize: '0.82rem', color: '#0756A6', fontWeight: 700 }}>Uploading…</span>}
+                        {claimExtra.proofUrl && (
+                          <span style={{ fontSize: '0.82rem', color: '#166534', fontWeight: 700 }}>
+                            ✓ Attached: {claimExtra.proofFilename}
+                          </span>
+                        )}
+                      </div>
+                    </label>
+
                     <label>
                       <span>Portal Reference ID or Notes (Optional)</span>
                       <textarea
@@ -511,20 +743,11 @@ export default function MatchingDonations() {
 
                     <div className="mwiz-foot">
                       <button type="button" className="mwiz-btn mwiz-btn--outline" onClick={() => setStep(2)}>
-                        ← Back
+                        ← Back to Step 2
                       </button>
                       <div className="mwiz-foot__right">
-                        <a
-                          href={gmailUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mwiz-btn mwiz-btn--outline"
-                        >
-                          <span>Open in Gmail</span>
-                          <Icon name="external" size={14} />
-                        </a>
                         <button type="submit" className="mwiz-btn mwiz-btn--primary" disabled={sending}>
-                          <span>{sending ? 'Submitting…' : 'Submit Confirmation'}</span>
+                          <span>{sending ? 'Submitting & Notifying HR…' : 'Submit Claim & Notify HR'}</span>
                           <Icon name="check" size={15} />
                         </button>
                       </div>

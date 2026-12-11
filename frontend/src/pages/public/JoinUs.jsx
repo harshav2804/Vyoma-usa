@@ -107,6 +107,9 @@ export default function JoinUs() {
   const [activePathway, setActivePathway] = useState('membership');
   const [copied, setCopied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [formRenderedAt] = useState(() => Date.now());
+  const [hpWebsite, setHpWebsite] = useState('');
+  const [spamError, setSpamError] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [form, setForm] = useState({
     name: '',
@@ -121,6 +124,7 @@ export default function JoinUs() {
   const selectPathwayForForm = (pathwayObj) => {
     setForm((prev) => ({ ...prev, pathway: pathwayObj.label }));
     setSubmitted(false);
+    setSpamError('');
     const el = document.getElementById('join-form-studio');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -137,13 +141,18 @@ export default function JoinUs() {
     e.preventDefault();
     if (!form.name.trim() || !form.email.trim() || submitting) return;
     setSubmitting(true);
+    setSpamError('');
     try {
-      await cmsApi.submitJoinUs(form);
-    } catch {
-      // Even if backend is offline, allow mailto confirmation cleanly
+      await cmsApi.submitJoinUs({
+        ...form,
+        website: hpWebsite,
+        formRenderedAt,
+      });
+      setSubmitted(true);
+    } catch (err) {
+      setSpamError(err?.message || 'Could not submit right now. Please try again.');
     } finally {
       setSubmitting(false);
-      setSubmitted(true);
     }
   };
 
@@ -210,34 +219,15 @@ export default function JoinUs() {
           <div className="vy-join-stats">
             <div>
               <strong>$0.00</strong>
-              <span>Membership Fee</span>
+              <span>Open Membership</span>
             </div>
             <div>
-              <strong><CountUpNumber target={liveStats.users} suffix="+" /></strong>
-              <span>Global Learners</span>
-            </div>
-            <div>
-              <strong><CountUpNumber target={liveStats.teachers} suffix="+" /></strong>
-              <span>Dedicated Teachers</span>
-            </div>
-            <div>
-              <strong>501(c)(3)</strong>
-              <span>EIN {ORG.ein}</span>
+              <strong>4 Pathways</strong>
+              <span>Member · Volunteer · Host · Match</span>
             </div>
           </div>
         </div>
       </section>
-
-      {/* Moving Movement Ribbon */}
-      <div className="vy-join-ribbon" aria-hidden="true">
-        <MarqueeTrack slow>
-          {MOVEMENT_CHIPS.map((chip) => (
-            <span className="vy-join-ribbon__item" key={chip}>
-              <i /> {chip}
-            </span>
-          ))}
-        </MarqueeTrack>
-      </div>
 
       {/* 2. Interactive 4-Pathway Explorer */}
       <section className="vy-join-paths" aria-labelledby="paths-title">
@@ -376,6 +366,21 @@ export default function JoinUs() {
                       ))}
                     </div>
 
+                    <input
+                      type="text"
+                      name="website"
+                      value={hpWebsite}
+                      onChange={(e) => setHpWebsite(e.target.value)}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none', height: 0, width: 0 }}
+                    />
+                    {spamError && (
+                      <p role="alert" style={{ color: '#b91c1c', fontSize: '0.88rem', fontWeight: 700, margin: '0 0 0.5rem' }}>
+                        {spamError}
+                      </p>
+                    )}
                     <div className="vy-form__row">
                       <label>
                         <span>Full Name *</span>

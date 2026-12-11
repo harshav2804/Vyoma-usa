@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { COURSES } from '../data/coursesData';
 import { cmsApi, getAuthToken, setAuthToken } from '../services/cmsApi';
 import {
@@ -34,10 +34,59 @@ function normalizeMediaUrls(value) {
   return value;
 }
 
+export const DEFAULT_THEME = {
+  primaryColor: '#0756A6',
+  accentColor: '#2389D1',
+  fontFamily: 'Shobhika',
+};
+
+export const DEFAULT_SEO = {
+  siteTitle: 'Vyoma USA | Preserving Sanskrit Heritage Worldwide',
+  metaDescription:
+    'Vyoma Sanskrit E-Learning Inc. is a U.S. 501(c)(3) non-profit educational organization making authentic Sanskrit education accessible through 500+ online courses, mobile apps, and community initiatives.',
+  keywords:
+    'Vyoma USA, Sanskrit e-learning, learn Sanskrit online, 501c3 Sanskrit nonprofit, Sanskrit From Home, employer matching donations, Sanskrit courses USA',
+  ogImage: '/assets/images/vyoma-hero-reference-background-lettered.jpg',
+  geoRegion: 'US-MI',
+  geoPlace: 'Ferndale, Michigan, USA',
+  geoSummary:
+    'Vyoma Sanskrit E-Learning Inc. (EIN 84-2818659) is a 501(c)(3) non-profit public charity based in Ferndale, Michigan, USA, delivering 500+ online Sanskrit courses to 136,000+ learners worldwide.',
+};
+
+export const THEME_FONT_OPTIONS = [
+  { id: 'Shobhika', label: 'Shobhika (Official Vyoma Default)', css: "'Shobhika', serif", google: '' },
+  { id: 'Noto Serif Devanagari', label: 'Noto Serif + Devanagari', css: "'Noto Serif Devanagari', 'Noto Serif', Georgia, serif", google: 'Noto+Serif:wght@400;600;700&family=Noto+Serif+Devanagari:wght@400;600;700' },
+  { id: 'Merriweather', label: 'Merriweather (Editorial Serif)', css: "'Merriweather', 'Shobhika', Georgia, serif", google: 'Merriweather:wght@400;700;900' },
+  { id: 'Lora', label: 'Lora (Classic Academic)', css: "'Lora', 'Shobhika', Georgia, serif", google: 'Lora:wght@400;600;700' },
+  { id: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans (Modern Clean)', css: "'Plus Jakarta Sans', 'Shobhika', sans-serif", google: 'Plus+Jakarta+Sans:wght@400;600;700;800' },
+  { id: 'Inter', label: 'Inter (Minimal Institutional)', css: "'Inter', 'Shobhika', sans-serif", google: 'Inter:wght@400;600;700;800' },
+];
+
 export const DEFAULT_ADMIN_CREDS = {
   username: 'admin',
   password: 'vyoma@2026',
 };
+
+export const DEFAULT_SANSKRIT_VERSES = [
+  {
+    dev: 'विद्या ददाति विनयं विनयाद्याति पात्रताम् ।',
+    iast: 'Vidyā dadāti vinayaṃ vinayādyāti pātratām',
+    meaning: 'True knowledge bestows humility; from humility comes worthiness and character.',
+    source: 'Hitopadeśa',
+  },
+  {
+    dev: 'न हि ज्ञानेन सदृशं पवित्रमिह विद्यते ।',
+    iast: 'Na hi jñānena sadṛśaṃ pavitram iha vidyate',
+    meaning: 'In this world, there is nothing as purifying and luminous as true knowledge.',
+    source: 'Śrīmad Bhagavad Gītā · 4.38',
+  },
+  {
+    dev: 'सा विद्या या विमुक्तये ।',
+    iast: 'Sā vidyā yā vimuktaye',
+    meaning: 'That alone is true education which liberates the mind and elevates the spirit.',
+    source: 'Viṣṇu Purāṇa · 1.19.41',
+  },
+];
 
 export const DEFAULT_GALLERY_ALBUMS = [
   { id: 'tour-2024', label: 'USA Tour 2024' },
@@ -232,10 +281,10 @@ export const DEFAULT_SITE_CONTENT = {
     backgroundImage: '/assets/images/vyoma-hero-reference-background-lettered.jpg',
   },
   about: {
-    heroTitle: 'Preserving Sanskrit knowledge for every generation.',
+    heroTitle: 'Preserving Sanskrit heritage for every generation.',
     heroLead:
       'Vyoma Sanskrit E-Learning Inc. is a U.S. 501(c)(3) non-profit educational organization dedicated to teaching Sanskrit to the public at large through modern e-learning tools, live instruction, and community outreach.',
-    homeTitle: 'An organization driven by knowledge and purpose.',
+    homeTitle: 'Rooted in Sanskrit heritage, built for every learner.',
     membershipStatement:
       'Membership is open to anyone without discrimination on the basis of race, sex, gender, disability, age, sexual orientation, political, veteran or religious affiliation/status and the membership fee is $0.00.',
     missionImage: IMAGES.mitTalk.src,
@@ -243,6 +292,7 @@ export const DEFAULT_SITE_CONTENT = {
   org: { ...ORG },
   links: { ...LINKS },
   stats: STATS.map((s) => ({ ...s })),
+  sanskritVerses: DEFAULT_SANSKRIT_VERSES,
   patrons: PATRONS.map((p, i) => ({ id: `pat-${i + 1}`, ...p })),
   supporters: SUPPORTERS.map((s, i) => ({ id: `sup-${i + 1}`, ...s })),
   foundingMembers: FOUNDING_MEMBERS.map((m, i) => ({ id: `fm-${i + 1}`, ...m })),
@@ -264,6 +314,9 @@ export const DEFAULT_SITE_CONTENT = {
   donationTiers: DEFAULT_DONATION_TIERS,
   donationFaqs: DEFAULT_DONATION_FAQS,
   matchingCompanies: DEFAULT_MATCHING_COMPANIES,
+  events: [],
+  theme: DEFAULT_THEME,
+  seo: DEFAULT_SEO,
 };
 
 function loadSavedContent() {
@@ -279,6 +332,8 @@ function loadSavedContent() {
       org: { ...DEFAULT_SITE_CONTENT.org, ...(parsed.org || {}) },
       links: { ...DEFAULT_SITE_CONTENT.links, ...(parsed.links || {}) },
       featuredVideo: { ...DEFAULT_SITE_CONTENT.featuredVideo, ...(parsed.featuredVideo || {}) },
+      theme: { ...DEFAULT_THEME, ...(parsed.theme || {}) },
+      seo: { ...DEFAULT_SEO, ...(parsed.seo || {}) },
     };
   } catch {
     return DEFAULT_SITE_CONTENT;
@@ -532,6 +587,8 @@ export function SiteContentProvider({ children }) {
         org: { ...DEFAULT_SITE_CONTENT.org, ...(nextObj.org || {}) },
         links: { ...DEFAULT_SITE_CONTENT.links, ...(nextObj.links || {}) },
         featuredVideo: { ...DEFAULT_SITE_CONTENT.featuredVideo, ...(nextObj.featuredVideo || {}) },
+        theme: { ...DEFAULT_THEME, ...(nextObj.theme || {}) },
+        seo: { ...DEFAULT_SEO, ...(nextObj.seo || {}) },
       });
       const ok = await commitToBackend(merged);
       if (ok) {
@@ -579,10 +636,12 @@ export function SiteContentProvider({ children }) {
   }, []);
 
   const login = useCallback(
-    async (username, password) => {
-      // Try real backend JWT login first
+    async (username, password, otp = '') => {
       try {
-        const res = await cmsApi.login(username, password);
+        const res = await cmsApi.login(username, password, otp);
+        if (res.ok && res.requiresOtp) {
+          return { ok: false, requiresOtp: true, message: '' };
+        }
         if (res.ok && res.token) {
           setAuthToken(res.token);
           setIsAuthenticated(true);
@@ -592,29 +651,39 @@ export function SiteContentProvider({ children }) {
           } catch {
             // ignore
           }
-          return true;
+          return { ok: true, requiresOtp: false, message: '' };
         }
-        return false;
+        return { ok: false, requiresOtp: false, message: res.message || 'Invalid credentials.' };
       } catch (err) {
-        // If backend explicitly rejected credentials (401), do not bypass
-        if (err.message && /invalid/i.test(err.message)) {
-          return false;
-        }
-        // Offline fallback if backend server is not running
-        if (username.trim() === creds.username && password === creds.password) {
-          setIsAuthenticated(true);
-          try {
-            window.localStorage.setItem(AUTH_SESSION_KEY, 'true');
-          } catch {
-            // ignore
-          }
-          return true;
-        }
-        return false;
+        return {
+          ok: false,
+          requiresOtp: Boolean(otp),
+          message: err?.message || 'Unable to sign in. Please check your credentials and try again.',
+        };
       }
     },
-    [creds]
+    []
   );
+
+  const verifyEmailOtpLogin = useCallback(async (email, otp) => {
+    try {
+      const res = await cmsApi.verifyEmailOtp(email, otp);
+      if (res.ok && res.token) {
+        setAuthToken(res.token);
+        setIsAuthenticated(true);
+        setCreds((c) => ({ ...c, username: res.username || email.trim().toLowerCase() }));
+        try {
+          window.localStorage.setItem(AUTH_SESSION_KEY, 'true');
+        } catch {
+          // ignore
+        }
+        return { ok: true, message: '' };
+      }
+      return { ok: false, message: res.message || 'Invalid 6-digit OTP.' };
+    } catch (err) {
+      return { ok: false, message: err?.message || 'OTP verification failed.' };
+    }
+  }, []);
 
   const logout = useCallback(() => {
     setIsAuthenticated(false);
@@ -646,6 +715,80 @@ export function SiteContentProvider({ children }) {
     }
   }, []);
 
+  // Apply Live Theme Customizer (Main Brand Colour & Font Family) to the public website
+  useEffect(() => {
+    const theme = { ...DEFAULT_THEME, ...(content.theme || {}) };
+    const root = document.documentElement;
+    const fontMeta = THEME_FONT_OPTIONS.find((f) => f.id === theme.fontFamily) || THEME_FONT_OPTIONS[0];
+
+    // Load Google Font stylesheet dynamically if a non-Shobhika font is chosen
+    const fontLinkId = 'vyoma-custom-google-font';
+    let linkEl = document.getElementById(fontLinkId);
+    if (fontMeta.google) {
+      const href = `https://fonts.googleapis.com/css2?family=${fontMeta.google}&display=swap`;
+      if (!linkEl) {
+        linkEl = document.createElement('link');
+        linkEl.id = fontLinkId;
+        linkEl.rel = 'stylesheet';
+        document.head.appendChild(linkEl);
+      }
+      if (linkEl.href !== href) linkEl.href = href;
+    } else if (linkEl) {
+      linkEl.remove();
+    }
+
+    const isDefaultColors =
+      String(theme.primaryColor || '').toUpperCase() === DEFAULT_THEME.primaryColor &&
+      String(theme.accentColor || '').toUpperCase() === DEFAULT_THEME.accentColor;
+    const isDefaultFont = fontMeta.id === DEFAULT_THEME.fontFamily;
+
+    root.style.setProperty('--navy', theme.primaryColor || DEFAULT_THEME.primaryColor);
+    root.style.setProperty('--vyoma-blue', theme.accentColor || DEFAULT_THEME.accentColor);
+    root.style.setProperty('--font-sans', fontMeta.css);
+    root.style.setProperty('--font-deva', fontMeta.css);
+
+    const styleId = 'vyoma-live-theme-overrides';
+    let styleEl = document.getElementById(styleId);
+    if (isDefaultColors && isDefaultFont) {
+      if (styleEl) styleEl.remove();
+      return;
+    }
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+
+    const p = theme.primaryColor || DEFAULT_THEME.primaryColor;
+    const a = theme.accentColor || DEFAULT_THEME.accentColor;
+    const cssParts = [];
+    if (!isDefaultFont) {
+      cssParts.push(
+        `body, body button, body input, body select, body textarea, h1, h2, h3, h4, .lux-head h2, .hero-give__title { font-family: ${fontMeta.css} !important; }`
+      );
+    }
+    if (!isDefaultColors) {
+      cssParts.push(`
+        .btn--primary, .dn-pp-btn--paypal, .ev-btn:not(.ev-btn--ghost), .lux-link:hover {
+          background: linear-gradient(135deg, ${p} 0%, ${a} 100%) !important;
+          border-color: ${p} !important;
+        }
+        .btn--outline, .lux-link, .ev-btn--ghost, .hero-give__title, .lux-head h2, .dn-head h2, .ev-head h2,
+        .lux-head__eyebrow, .ev-kicker, .dn-hero__title, .mnc-hero__title {
+          color: ${p} !important;
+        }
+        .btn--outline, .lux-link { border-color: ${p} !important; }
+        .lux-head__dot, .lux-head--center .lux-head__eyebrow::after, .ev-live-dot, .rb-progress__bar {
+          background: ${a} !important;
+        }
+        .lux-init, .lux-sanctuary, .lux-footer, .dn-hero {
+          background: linear-gradient(155deg, ${p} 0%, ${a} 100%) !important;
+        }
+      `);
+    }
+    styleEl.textContent = cssParts.join('\n');
+  }, [content.theme]);
+
   // Listen to storage events across tabs so editing in Admin updates open Public tabs live!
   useEffect(() => {
     const onStorage = (e) => {
@@ -660,7 +803,7 @@ export function SiteContentProvider({ children }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  const liveStats = (() => {
+  const liveStats = useMemo(() => {
     const statList = Array.isArray(content.stats) ? content.stats : STATS;
     const findVal = (matcher, idx, fallback) => {
       const hit = statList.find((s) => matcher.test(String(s?.label || ''))) || statList[idx];
@@ -680,30 +823,53 @@ export function SiteContentProvider({ children }) {
       updatedAt: content.edmingleStats?.updatedAt || null,
       source: content.edmingleStats?.source || 'default',
     };
-  })();
+  }, [content.stats, content.edmingleStats]);
+
+  const contextValue = useMemo(
+    () => ({
+      content,
+      liveStats,
+      updateSection,
+      replaceAllContent,
+      publishContent,
+      resetAllContent,
+      saveNow,
+      uploadPhoto,
+      backendStatus,
+      saveState,
+      saveError,
+      storageWarning,
+      isAuthenticated,
+      adminUsername: creds.username,
+      login,
+      verifyEmailOtpLogin,
+      logout,
+      updateCredentials,
+    }),
+    [
+      content,
+      liveStats,
+      updateSection,
+      replaceAllContent,
+      publishContent,
+      resetAllContent,
+      saveNow,
+      uploadPhoto,
+      backendStatus,
+      saveState,
+      saveError,
+      storageWarning,
+      isAuthenticated,
+      creds.username,
+      login,
+      verifyEmailOtpLogin,
+      logout,
+      updateCredentials,
+    ]
+  );
 
   return (
-    <SiteContentContext.Provider
-      value={{
-        content,
-        liveStats,
-        updateSection,
-        replaceAllContent,
-        publishContent,
-        resetAllContent,
-        saveNow,
-        uploadPhoto,
-        backendStatus,
-        saveState,
-        saveError,
-        storageWarning,
-        isAuthenticated,
-        adminUsername: creds.username,
-        login,
-        logout,
-        updateCredentials,
-      }}
-    >
+    <SiteContentContext.Provider value={contextValue}>
       {children}
     </SiteContentContext.Provider>
   );

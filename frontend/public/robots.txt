@@ -1,4 +1,26 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /vyomaadmin
+Disallow: /vyomaadmin/
+Disallow: /api/
+
+# Generative Engine Optimization (AI Search & Assistants)
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
 
 Sitemap: https://vyomausa.org/sitemap.xml
+# AI Knowledge Profile: https://vyomausa.org/llms.txt

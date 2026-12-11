@@ -13,10 +13,10 @@
 /* ---------- React Bits: BlurReveal (GPU-only transform + opacity, zero blur repaint jank) ---------- */
 .rb-blur-reveal {
   opacity: 0;
-  transform: translate3d(0, 18px, 0);
+  transform: translate3d(0, 12px, 0);
   transition:
-    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--rb-delay, 0ms),
-    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--rb-delay, 0ms);
+    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1) var(--rb-delay, 0ms),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) var(--rb-delay, 0ms);
 }
 
 .rb-blur-reveal.is-in {
@@ -129,29 +129,38 @@
   }
 }
 
-/* ---------- Shared Luxury Typography & Controls ---------- */
+/* ---------- Shared Editorial Typography & Controls ---------- */
 .lux-head__eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 1rem;
-  padding: 0.36rem 0.95rem;
-  border-radius: 999px;
-  background: rgba(0, 113, 190, 0.08);
-  border: 1px solid rgba(0, 113, 190, 0.2);
-  color: #0071be;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.16em;
+  gap: 0.7rem;
+  margin-bottom: 0.85rem;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  color: #0756A6;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 
 .lux-head__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #2ea3f2;
-  box-shadow: 0 0 0 3px rgba(46, 163, 242, 0.28);
+  width: 24px;
+  height: 2px;
+  border-radius: 0;
+  background: #2389D1;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+.lux-head--center .lux-head__eyebrow::after {
+  content: '';
+  width: 24px;
+  height: 2px;
+  background: #2389D1;
+  flex-shrink: 0;
 }
 
 .lux-head h2 {
@@ -174,9 +183,14 @@
 }
 
 .lux-head--light .lux-head__eyebrow {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.24);
-  color: #bce4ff;
+  background: transparent;
+  border: none;
+  color: #87BDE9;
+}
+
+.lux-head--light .lux-head__dot,
+.lux-head--light.lux-head--center .lux-head__eyebrow::after {
+  background: #87BDE9;
 }
 
 .lux-head--light h2 {
@@ -1080,17 +1094,29 @@
 .lux-support__eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.36rem 1rem;
-  border-radius: 999px;
-  background: rgba(0, 144, 255, 0.18);
-  border: 1px solid rgba(124, 200, 255, 0.4);
-  color: #d4eeff;
+  gap: 0.7rem;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  color: #87BDE9;
   font-size: 0.76rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  margin-bottom: 1.2rem;
+  margin-bottom: 1rem;
+}
+
+.lux-support__eyebrow .lux-head__dot {
+  background: #87BDE9;
+}
+
+.lux-sanctuary__header .lux-support__eyebrow::after {
+  content: '';
+  width: 24px;
+  height: 2px;
+  background: #87BDE9;
+  flex-shrink: 0;
 }
 
 .lux-support h2 {
@@ -1561,14 +1587,14 @@
 }
 
 .lux-head__eyebrow {
-  background: rgba(0, 144, 255, 0.08);
-  border-color: rgba(0, 144, 255, 0.24);
-  color: #003388;
+  background: transparent;
+  border: none;
+  color: #0756A6;
 }
 
 .lux-head__dot {
-  background: #0090ff;
-  box-shadow: 0 0 0 3px rgba(0, 144, 255, 0.26);
+  background: #2389D1;
+  box-shadow: none;
 }
 
 .lux-head h2,
@@ -1585,9 +1611,9 @@
 }
 
 .lux-head--light .lux-head__eyebrow {
-  background: rgba(255, 255, 255, 0.12) !important;
-  border-color: rgba(124, 200, 255, 0.38) !important;
-  color: #d4eeff !important;
+  background: transparent !important;
+  border: none !important;
+  color: #87BDE9 !important;
 }
 
 .lux-about__seal,
@@ -1623,18 +1649,17 @@
     linear-gradient(rgba(255, 255, 255, .97), rgba(255, 255, 255, .97)) padding-box,
     linear-gradient(135deg, rgba(0, 113, 190, .32) 0%, rgba(0, 144, 255, .5) 50%, rgba(88, 202, 245, .4) 100%) border-box !important;
   box-shadow: 0 10px 28px -18px rgba(0, 113, 190, .26), 0 2px 6px rgba(0, 144, 255, .06) !important;
-  transition: background .3s ease, box-shadow .3s ease, border-color .3s ease, backdrop-filter .3s ease;
+  transition: background .2s ease, box-shadow .2s ease, border-color .2s ease;
 }
 
 .site-header.is-scrolled .site-header__inner {
-  background: rgba(255, 255, 255, .64) !important;
-  border: 1.5px solid rgba(0, 144, 255, .3) !important;
-  -webkit-backdrop-filter: saturate(190%) blur(20px) !important;
-  backdrop-filter: saturate(190%) blur(20px) !important;
+  background: rgba(255, 255, 255, .92) !important;
+  border: 1.5px solid rgba(0, 144, 255, .28) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  backdrop-filter: blur(10px) !important;
   box-shadow:
-    0 14px 36px -16px rgba(0, 51, 136, .32),
-    inset 0 1px 0 rgba(255, 255, 255, .85),
-    inset 0 -1px 0 rgba(0, 144, 255, .12) !important;
+    0 12px 30px -16px rgba(0, 51, 136, .28),
+    inset 0 1px 0 rgba(255, 255, 255, .85) !important;
 }
 
 .site-header.is-scrolled .site-header__brand img {
@@ -1785,10 +1810,10 @@
 .rb-split__word {
   display: inline-block;
   opacity: 0;
-  transform: translateY(105%);
+  transform: translate3d(0, 65%, 0);
   transition:
-    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--wi) * 55ms),
-    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--wi) * 55ms);
+    opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--wi) * 20ms),
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--wi) * 20ms);
 }
 
 .rb-split.is-in .rb-split__word {
@@ -2488,8 +2513,8 @@ body {
 
 .lux-support__eyebrow {
   margin-bottom: 0.8rem;
-  font-size: 0.68rem;
-  padding: 0.28rem 0.85rem;
+  font-size: 0.74rem;
+  padding: 0;
 }
 
 .lux-sanctuary__title {
@@ -2961,7 +2986,7 @@ body {
   letter-spacing: 0.01em;
   font-size: clamp(1rem, 1.35vw, 1.18rem);
   font-weight: 700;
-  color: #003388;
+  color: #0756A6;
   background: rgba(255, 255, 255, 0.96) !important;
   overflow: visible;
 }
@@ -12865,4 +12890,436 @@ body,
   height: 38px !important;
   object-fit: contain !important;
   display: block !important;
+}
+
+/* ==========================================================================
+   PayPal REST API Smart Checkout & 501(c)(3) Thank-You Receipt Card
+   ========================================================================== */
+.vy-pp-box {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.vy-pp-sandbox-pill {
+  display: inline-block;
+  justify-self: start;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: #E8F3FC;
+  border: 1px solid #87BDE9;
+  color: #0756A6;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.vy-pp-grid {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.vy-pp-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.vy-pp-field--full {
+  grid-column: 1 / -1;
+}
+
+.vy-pp-field span {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #0756A6;
+}
+
+.vy-pp-field input {
+  width: 100%;
+  padding: 0.56rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(7, 86, 166, 0.24);
+  background: #FFFFFF;
+  color: #16324f;
+  font-size: 0.9rem;
+}
+
+.vy-pp-field input:focus {
+  outline: none;
+  border-color: #2389D1;
+  box-shadow: 0 0 0 3px rgba(35, 137, 209, 0.16);
+}
+
+.vy-pp-amt-wrap {
+  position: relative;
+}
+
+.vy-pp-amt-wrap i {
+  position: absolute;
+  left: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-style: normal;
+  font-weight: 700;
+  color: #0756A6;
+}
+
+.vy-pp-amt-wrap input {
+  padding-left: 1.5rem;
+  font-weight: 700;
+}
+
+.vy-pp-error {
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+  color: #b91c1c;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.vy-pp-busy {
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: #E8F3FC;
+  color: #0756A6;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.vy-pp-buttons {
+  min-height: 48px;
+}
+
+.vy-pp-loading {
+  padding: 0.75rem;
+  border-radius: 999px;
+  background: #E8F3FC;
+  color: #0756A6;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* Thank-You & PDF Receipt Confirmation */
+.vy-don-thanks {
+  display: grid;
+  gap: 0.85rem;
+  text-align: center;
+  padding: 0.35rem 0.15rem;
+}
+
+.vy-don-thanks__sa {
+  display: inline-block;
+  margin-inline: auto;
+  padding: 0.25rem 0.9rem;
+  border-radius: 999px;
+  background: #E8F3FC;
+  color: #0756A6;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.vy-don-thanks h3 {
+  margin: 0;
+  font-size: 1.45rem;
+  color: #0756A6;
+}
+
+.vy-don-thanks__lead {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #233c57;
+  line-height: 1.55;
+}
+
+.vy-don-thanks__meta {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  background: #F5FAFF;
+  border: 1px solid rgba(7, 86, 166, 0.16);
+  text-align: left;
+}
+
+.vy-don-thanks__meta > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.84rem;
+}
+
+.vy-don-thanks__meta span {
+  color: #547290;
+}
+
+.vy-don-thanks__meta strong {
+  color: #0756A6;
+  word-break: break-all;
+  text-align: right;
+}
+
+.vy-don-thanks__email {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  background: #E8F3FC;
+  color: #0756A6;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.vy-don-thanks__actions {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.vy-don-thanks__again {
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(7, 86, 166, 0.25);
+  background: #FFFFFF;
+  color: #0756A6;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vy-don-thanks__again:hover {
+  background: #E8F3FC;
+}
+
+@media (max-width: 520px) {
+  .vy-pp-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Performance: Skip Offscreen Layout & Paint Until Scrolled Near
+   ========================================================================== */
+.lux-band,
+.lux-init,
+.lux-sanctuary,
+.lux-founders,
+.lux-patrons,
+.lux-footer,
+.dn-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 560px;
+}
+
+/* ==========================================================================
+   Future-Proof Compact Patrons Horizontal Slider & Searchable Directory Modal
+   ========================================================================== */
+.lux-honor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.lux-honor-bar__count {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #4f6f92;
+  letter-spacing: 0.04em;
+}
+
+.lux-honor-bar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.lux-honor-nav {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(7, 86, 166, 0.24);
+  background: #FFFFFF;
+  color: #0756A6;
+  font-size: 1.3rem;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.lux-honor-nav:hover {
+  background: #0756A6;
+  color: #FFFFFF;
+}
+
+.lux-honor-all {
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid rgba(7, 86, 166, 0.22);
+  background: #E8F3FC;
+  color: #0756A6;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.lux-honor-all:hover {
+  background: #0756A6;
+  color: #FFFFFF;
+}
+
+.lux-patrons__slider {
+  display: flex;
+  gap: 1.15rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 0.35rem 0.15rem 0.85rem;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.lux-patrons__slider::-webkit-scrollbar {
+  display: none;
+}
+
+.lux-patrons__slider.is-centered {
+  justify-content: center;
+}
+
+.lux-patron-slide {
+  flex: 0 0 215px;
+  scroll-snap-align: start;
+}
+
+@media (max-width: 640px) {
+  .lux-patrons__slider.is-centered {
+    justify-content: flex-start;
+  }
+
+  .lux-patron-slide {
+    flex: 0 0 185px;
+  }
+}
+
+.lux-dir-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(4, 24, 56, 0.62);
+  backdrop-filter: blur(6px);
+}
+
+.lux-dir-modal {
+  width: 100%;
+  max-width: 780px;
+  max-height: 84vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: #FFFFFF;
+  border: 1px solid rgba(7, 86, 166, 0.18);
+  box-shadow: 0 32px 70px -22px rgba(4, 24, 56, 0.55);
+  overflow: hidden;
+}
+
+.lux-dir-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.4rem;
+  background: #E8F3FC;
+  border-bottom: 1px solid rgba(7, 86, 166, 0.14);
+}
+
+.lux-dir-modal__head h3 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #0756A6;
+}
+
+.lux-dir-modal__head p {
+  margin: 0.15rem 0 0;
+  font-size: 0.84rem;
+  color: #355474;
+}
+
+.lux-dir-modal__close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(7, 86, 166, 0.2);
+  background: #FFFFFF;
+  color: #0756A6;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lux-dir-modal__search {
+  padding: 0.85rem 1.4rem;
+  border-bottom: 1px solid #E8F3FC;
+}
+
+.lux-dir-modal__search input {
+  width: 100%;
+  padding: 0.65rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid rgba(7, 86, 166, 0.22);
+  font-size: 0.92rem;
+  color: #0756A6;
+}
+
+.lux-dir-modal__grid {
+  padding: 1.15rem 1.4rem 1.4rem;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.85rem;
+}
+
+.lux-dir-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.45rem;
+  padding: 0.85rem 0.65rem;
+  border-radius: 14px;
+  background: #F5FAFF;
+  border: 1px solid rgba(7, 86, 166, 0.12);
+}
+
+.lux-dir-person img,
+.lux-dir-person__init {
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 4px 12px rgba(7, 86, 166, 0.16);
+}
+
+.lux-dir-person__init {
+  display: grid;
+  place-items: center;
+  background: #0756A6;
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.lux-dir-person strong {
+  font-size: 0.86rem;
+  color: #0756A6;
+  line-height: 1.3;
 }

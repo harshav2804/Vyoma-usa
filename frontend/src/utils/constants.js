@@ -34,10 +34,10 @@ export const LINKS = {
 export const NAV_ITEMS = [
   { id: 'home', label: 'Home', href: '/' },
   { id: 'work', label: 'Our Work', href: '/our-work' },
-  { id: 'courses', label: 'Courses', href: '/courses' },
   { id: 'apps', label: 'Apps', href: '/apps' },
-  { id: 'testimonials', label: 'Testimonials', href: '/testimonials' },
   { id: 'gallery', label: 'Gallery', href: '/gallery' },
+  { id: 'courses', label: 'Courses', href: '/courses' },
+  { id: 'testimonials', label: 'Testimonials', href: '/testimonials' },
   { id: 'join', label: 'Join Us', href: '/join-us' },
 ];
 
@@ -51,7 +51,7 @@ export const SITE_PAGES = {
   '/our-work/technology': { title: 'Technology & innovation', eyebrow: 'Our work', description: 'Digital tools and e-learning technologies help connect Sanskrit learners, teachers and resources.' },
   '/our-work/research': { title: 'Research & knowledge', eyebrow: 'Our work', description: 'Vyoma supports research and academic projects related to Sanskrit development, education and outreach.' },
   '/our-work/outreach': { title: 'Community & outreach', eyebrow: 'Our work', description: 'Learn about educational workshops and community-based ways to connect with Sanskrit.' },
-  '/courses': { title: 'Courses', eyebrow: 'Vyoma Saṃskṛta-Pāṭhaśālā', description: 'Browse the complete official directory of 215+ Sanskrit courses from Vyoma Sanskrit E-Learning Inc.' },
+  '/courses': { title: 'Free Courses', eyebrow: 'Vyoma Saṃskṛta-Pāṭhaśālā', description: 'Browse live free Sanskrit courses synced from Vyoma Sanskrit E-Learning Inc.' },
   '/apps': { title: 'Apps', eyebrow: 'Vyoma Saṃskṛta-Sevā Apps', description: 'Download official Vyoma Sanskrit learning apps including Sanskrit From Home on Google Play Store and Apple App Store.' },
   '/testimonials': { title: 'Testimonials', eyebrow: 'What others think about Vyoma', description: 'Read learner reflections and watch Why Sanskrit video stories from the Vyoma USA global community.' },
   '/learning': { title: 'Courses & Learning', eyebrow: 'Explore Sanskrit', description: 'Discover Sanskrit courses, digital resources and learning opportunities from Vyoma and its learning partners.' },

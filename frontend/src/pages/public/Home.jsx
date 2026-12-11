@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Button from '../../components/common/Button';
 import Icon from '../../components/common/Icon';
 import Hero from '../../components/public/Hero';
+import HomeEventsShowcase from '../../components/public/HomeEventsShowcase';
 import SmartImage from '../../components/common/SmartImage';
 import {
   BlurReveal,
@@ -42,7 +43,7 @@ const WORK = [
   {
     num: '03',
     tag: 'Academic Grants',
-    title: 'Research & knowledge',
+    title: 'Research & scholarship',
     text: 'Supporting academic research, Indian Knowledge Systems (IKS), and institutional projects advancing Sanskrit scholarship.',
     href: '/our-work',
     image: IMAGES.mitTalk,
@@ -145,7 +146,7 @@ function About() {
   const highlights = [
     { icon: 'book', title: 'Educational mission', desc: 'Non-profit, non-religious, non-political Sanskrit education for all.' },
     { icon: 'layers', title: 'Technology-enabled learning', desc: 'E-learning platforms, interactive tools, and live global classrooms.' },
-    { icon: 'globe', title: 'Global knowledge community', desc: 'Connecting teachers, scholars, and seekers across the US, India, and beyond.' },
+    { icon: 'globe', title: 'Global Sanskrit community', desc: 'Connecting teachers, scholars, and seekers across the US, India, and beyond.' },
   ];
 
   return (
@@ -176,7 +177,7 @@ function About() {
           <LuxHeading
             eyebrow="About Vyoma USA"
             id="about-title"
-            title={ABOUT.homeTitle || 'An organization driven by knowledge and purpose.'}
+            title={ABOUT.homeTitle || 'Rooted in Sanskrit heritage, built for every learner.'}
           />
           <BlurReveal delay={90}>
             <p className="lux-about__lead">
@@ -225,7 +226,7 @@ function AreasOfWork() {
           <LuxHeading
             eyebrow="Our areas of work"
             id="work-title"
-            title="Creating opportunities through knowledge."
+            title="Four pillars advancing Sanskrit worldwide."
             text="Sanskrit education is the starting point. Technology, research, and community outreach open new ways to carry it forward."
           />
           <BlurReveal delay={100}>
@@ -275,7 +276,7 @@ function Initiatives() {
           <LuxHeading
             eyebrow="Featured initiatives"
             id="initiatives-title"
-            title="Making knowledge accessible."
+            title="Learning platforms built for every seeker."
             text="Flagship digital learning platforms, interactive study tools, and community programs across the Vyoma ecosystem."
             light
           />
@@ -347,7 +348,7 @@ function Impact() {
             <LuxHeading
               eyebrow="Our impact"
               id="impact-title"
-              title="Knowledge that reaches beyond boundaries."
+              title="A living tradition reaching every corner of the globe."
               text="A growing global learning community connected by shared curiosity, dedicated faculty, and open access to Sanskrit."
             />
             <BlurReveal delay={140} className="lux-impact__actions">
@@ -452,11 +453,28 @@ function Community() {
 
 function PatronsAndSupporters() {
   const { content } = useSiteContent();
-  const PATRONS = content.patrons;
-  const SUPPORTERS = content.supporters;
+  const PATRONS = content.patrons || [];
+  const SUPPORTERS = content.supporters || [];
+  const patronTrackRef = useRef(null);
+  const [directoryModal, setDirectoryModal] = useState(null); // null | 'patrons' | 'supporters'
+  const [dirSearch, setDirSearch] = useState('');
+
   const half = Math.ceil(SUPPORTERS.length / 2);
   const rowOne = SUPPORTERS.slice(0, half);
   const rowTwo = SUPPORTERS.slice(Math.max(0, half - 1));
+
+  const slidePatrons = (dir) => {
+    const el = patronTrackRef.current;
+    if (!el) return;
+    const card = el.querySelector('.lux-patron-slide');
+    const step = card ? card.getBoundingClientRect().width + 20 : 280;
+    el.scrollBy({ left: dir * step * 2, behavior: 'smooth' });
+  };
+
+  const modalList = directoryModal === 'patrons' ? PATRONS : SUPPORTERS;
+  const filteredModalList = dirSearch.trim()
+    ? modalList.filter((p) => String(p.name || '').toLowerCase().includes(dirSearch.trim().toLowerCase()))
+    : modalList;
 
   return (
     <section className="lux-honor section" id="patrons" aria-labelledby="patrons-title">
@@ -469,10 +487,54 @@ function PatronsAndSupporters() {
           center
         />
 
-        <div className="lux-patrons__grid">
+        {/* Compact Single-Row Horizontal Patrons Slider — fixed height even with 100+ Patrons */}
+        <div className="lux-honor-bar">
+          <span className="lux-honor-bar__count">{PATRONS.length} Patrons</span>
+          <div className="lux-honor-bar__actions">
+            {PATRONS.length > 4 && (
+              <>
+                <button
+                  type="button"
+                  className="lux-honor-nav"
+                  onClick={() => slidePatrons(-1)}
+                  aria-label="Previous patrons"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="lux-honor-nav"
+                  onClick={() => slidePatrons(1)}
+                  aria-label="Next patrons"
+                >
+                  ›
+                </button>
+              </>
+            )}
+            {PATRONS.length > 5 && (
+              <button
+                type="button"
+                className="lux-honor-all"
+                onClick={() => {
+                  setDirSearch('');
+                  setDirectoryModal('patrons');
+                }}
+              >
+                View All ({PATRONS.length})
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div
+          ref={patronTrackRef}
+          className={`lux-patrons__slider${PATRONS.length <= 5 ? ' is-centered' : ''}`}
+          role="region"
+          aria-label="Our Patrons slider"
+        >
           {PATRONS.map((person, idx) => (
-            <BlurReveal key={person.name} delay={idx * 75} className="lux-patron-item">
-              <TiltedFrame maxTilt={6} className="lux-patron-tilt">
+            <div className="lux-patron-slide" key={person.id || `${person.name}-${idx}`}>
+              <TiltedFrame maxTilt={5} className="lux-patron-tilt">
                 <StarBorderCard className="lux-patron-star">
                   <SpotlightCard className="lux-patron-card">
                     <div className="lux-patron-card__avatar">
@@ -484,12 +546,12 @@ function PatronsAndSupporters() {
                   </SpotlightCard>
                 </StarBorderCard>
               </TiltedFrame>
-            </BlurReveal>
+            </div>
           ))}
         </div>
       </div>
 
-      {/* Our Supporters — Dual Counter-Scrolling Interactive Honor Gallery */}
+      {/* Our Supporters — Fixed-Height Dual Counter-Scrolling Interactive Honor Gallery */}
       <div className="lux-supporters" id="supporters" aria-labelledby="supporters-title">
         <div className="container">
           <LuxHeading
@@ -503,8 +565,8 @@ function PatronsAndSupporters() {
 
         <div className="lux-supporters__tracks">
           <MarqueeTrack slow>
-            {rowOne.map((person) => (
-              <SpotlightCard className="lux-supporter-card" key={person.name}>
+            {rowOne.map((person, idx) => (
+              <SpotlightCard className="lux-supporter-card" key={person.id || `${person.name}-${idx}`}>
                 <div className="lux-supporter-card__img">
                   <img src={person.photo} alt={person.name} loading="lazy" />
                 </div>
@@ -517,8 +579,8 @@ function PatronsAndSupporters() {
           </MarqueeTrack>
 
           <MarqueeTrack slow reverse className="lux-supporters__track-two">
-            {rowTwo.map((person) => (
-              <SpotlightCard className="lux-supporter-card" key={person.name}>
+            {rowTwo.map((person, idx) => (
+              <SpotlightCard className="lux-supporter-card" key={person.id || `${person.name}-r2-${idx}`}>
                 <div className="lux-supporter-card__img">
                   <img src={person.photo} alt={person.name} loading="lazy" />
                 </div>
@@ -531,6 +593,55 @@ function PatronsAndSupporters() {
           </MarqueeTrack>
         </div>
       </div>
+
+      {/* Searchable All-Patrons / All-Supporters Directory Modal */}
+      {directoryModal && (
+        <div
+          className="lux-dir-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setDirectoryModal(null)}
+        >
+          <div className="lux-dir-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="lux-dir-modal__head">
+              <div>
+                <h3>
+                  {directoryModal === 'patrons' ? 'All Patrons' : 'All Supporters'} ({modalList.length})
+                </h3>
+                <p>Honoring every generous contributor sustaining Vyoma USA.</p>
+              </div>
+              <button
+                type="button"
+                className="lux-dir-modal__close"
+                onClick={() => setDirectoryModal(null)}
+                aria-label="Close directory"
+              >
+                ×
+              </button>
+            </div>
+            <div className="lux-dir-modal__search">
+              <input
+                type="search"
+                placeholder="Search by name…"
+                value={dirSearch}
+                onChange={(e) => setDirSearch(e.target.value)}
+              />
+            </div>
+            <div className="lux-dir-modal__grid">
+              {filteredModalList.map((p, idx) => (
+                <div className="lux-dir-person" key={p.id || `${p.name}-${idx}`}>
+                  {p.photo ? (
+                    <img src={p.photo} alt={p.name} loading="lazy" />
+                  ) : (
+                    <span className="lux-dir-person__init">{(p.name || 'V').slice(0, 2).toUpperCase()}</span>
+                  )}
+                  <strong>{p.name}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -621,7 +732,7 @@ function Support() {
                   <ShinyText>Support the Mission · Give Today</ShinyText>
                 </p>
 
-                <SplitText text="Knowledge deserves to be shared." as="h2" id="support-title" className="lux-sanctuary__title" />
+                <SplitText text="Help keep Sanskrit alive for generations to come." as="h2" id="support-title" className="lux-sanctuary__title" />
 
                 <p className="lux-sanctuary__lead">
                   Every contribution helps keep 3,500+ years of Sanskrit wisdom accessible to learners across the
@@ -746,17 +857,23 @@ const HERITAGE_TRIAD = [
 ];
 
 function VyomaVerticalPillar() {
+  const { content } = useSiteContent();
+  const verses =
+    Array.isArray(content.sanskritVerses) && content.sanskritVerses.length > 0
+      ? content.sanskritVerses
+      : SANSKRIT_VERSES;
   const [verseIdx, setVerseIdx] = useState(0);
   const [paused, setPaused] = useState(false);
-  const verse = SANSKRIT_VERSES[verseIdx];
+  const safeIdx = verseIdx % verses.length;
+  const verse = verses[safeIdx];
 
   useEffect(() => {
-    if (paused) return undefined;
+    if (paused || verses.length <= 1) return undefined;
     const timer = setInterval(() => {
-      setVerseIdx((i) => (i + 1) % SANSKRIT_VERSES.length);
+      setVerseIdx((i) => (i + 1) % verses.length);
     }, 6500);
     return () => clearInterval(timer);
-  }, [paused]);
+  }, [paused, verses.length]);
 
   return (
     <section className="vy-vert section" id="vyoma-ethos" aria-labelledby="vyoma-wisdom-title">
@@ -789,26 +906,26 @@ function VyomaVerticalPillar() {
                 </p>
                 <div className="vy-wisdom-card__nav">
                   <span className="vy-wisdom-card__count">
-                    0{verseIdx + 1} / 0{SANSKRIT_VERSES.length}
+                    {String(safeIdx + 1).padStart(2, '0')} / {String(verses.length).padStart(2, '0')}
                   </span>
                   <button
                     type="button"
                     aria-label="Previous Sanskrit verse"
-                    onClick={() => setVerseIdx((i) => (i - 1 + SANSKRIT_VERSES.length) % SANSKRIT_VERSES.length)}
+                    onClick={() => setVerseIdx((i) => (i - 1 + verses.length) % verses.length)}
                   >
                     ‹
                   </button>
                   <button
                     type="button"
                     aria-label="Next Sanskrit verse"
-                    onClick={() => setVerseIdx((i) => (i + 1) % SANSKRIT_VERSES.length)}
+                    onClick={() => setVerseIdx((i) => (i + 1) % verses.length)}
                   >
                     ›
                   </button>
                 </div>
               </div>
 
-              <blockquote className="vy-wisdom-card__quote vy-wisdom-card__quote--anim" key={verseIdx}>
+              <blockquote className="vy-wisdom-card__quote vy-wisdom-card__quote--anim" key={safeIdx}>
                 <p className="vy-wisdom-card__dev" lang="sa">{verse.dev}</p>
                 <p className="vy-wisdom-card__iast">{verse.iast}</p>
                 <p className="vy-wisdom-card__meaning">“{verse.meaning}”</p>
@@ -816,7 +933,7 @@ function VyomaVerticalPillar() {
               </blockquote>
 
               <div className="vy-wisdom-card__timer" aria-hidden="true">
-                <span key={verseIdx} className={paused ? 'is-paused' : ''} />
+                <span key={safeIdx} className={paused ? 'is-paused' : ''} />
               </div>
             </div>
           </BlurReveal>
@@ -846,6 +963,7 @@ export default function Home() {
     <>
       <ScrollProgressBar />
       <Hero />
+      <HomeEventsShowcase />
       <About />
       <VyomaVerticalPillar />
       <AreasOfWork />

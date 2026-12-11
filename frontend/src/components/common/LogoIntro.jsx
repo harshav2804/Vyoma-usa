@@ -39,15 +39,15 @@ export default function LogoIntro() {
 
     document.body.classList.add('no-scroll');
 
-    // 3 calm, unhurried blinks (4.5s) -> smooth 0.8s fade out
+    // Snappy, refined intro (750ms hold -> smooth 400ms fade out, zero perceived lag)
     const exitTimer = setTimeout(() => {
       setPhase('exit');
       document.body.classList.remove('no-scroll');
-    }, 4650);
+    }, 750);
 
     const doneTimer = setTimeout(() => {
       setPhase('done');
-    }, 5500);
+    }, 1200);
 
     return () => {
       clearTimeout(exitTimer);

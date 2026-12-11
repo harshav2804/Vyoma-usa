@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import Logo from '../common/Logo';
 import Icon from '../common/Icon';
 import Navbar from './Navbar';
@@ -10,11 +10,16 @@ import { NAV_ITEMS } from '../../utils/constants';
 // The hide/show itself is done in CSS (styles/mobile.css), so desktop is unaffected.
 const TOP_THRESHOLD = 8; // px from the top that still counts as "fully up"
 
-export default function Header() {
+function Header({ activePath }) {
   const [scrolled, setScrolled] = useState(false);
   const [atTop, setAtTop] = useState(true);
   const [open, setOpen] = useState(false);
-  const active = window.location.pathname.replace(/\/$/, '') || '/';
+  const active = activePath || window.location.pathname.replace(/\/$/, '') || '/';
+
+  // Close mobile menu automatically whenever the route changes
+  useEffect(() => {
+    setOpen(false);
+  }, [active]);
 
   useEffect(() => {
     let frame = 0;
@@ -93,3 +98,5 @@ export default function Header() {
     </>
   );
 }
+
+export default memo(Header);

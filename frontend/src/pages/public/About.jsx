@@ -84,21 +84,6 @@ export default function About() {
               </a>
             </Magnet>
           </div>
-
-          <div className="vy-join-stats">
-            {STATS.map((s) => (
-              <div key={s.label}>
-                <strong>
-                  <CountUpNumber target={s.value} suffix={s.suffix} />
-                </strong>
-                <span>{s.label}</span>
-              </div>
-            ))}
-            <div>
-              <strong>501(c)(3)</strong>
-              <span>EIN {ORG.ein}</span>
-            </div>
-          </div>
         </div>
       </section>
 

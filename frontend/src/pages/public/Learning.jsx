@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Button from '../../components/common/Button';
 import Icon from '../../components/common/Icon';
 import {
@@ -10,10 +10,32 @@ import {
   StarBorderCard,
 } from '../../components/common/MotionBits';
 import { useSiteContent } from '../../context/SiteContentContext';
+import { cmsApi } from '../../services/cmsApi';
 
 export default function Learning() {
   const { content } = useSiteContent();
-  const COURSES = content.courses;
+  const [liveFreeCourses, setLiveFreeCourses] = useState(null);
+  const [loadingLive, setLoadingLive] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    cmsApi
+      .getLiveFreeCourses()
+      .then((res) => {
+        if (active && Array.isArray(res?.items) && res.items.length > 0) {
+          setLiveFreeCourses(res.items);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingLive(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const COURSES = liveFreeCourses && liveFreeCourses.length > 0 ? liveFreeCourses : content.courses;
   const LINKS = content.links;
   const ORG = content.org;
   const [query, setQuery] = useState('');
@@ -94,18 +116,20 @@ export default function Learning() {
           </p>
           <p className="lux-support__eyebrow">
             <span className="lux-head__dot" aria-hidden="true" />
-            <ShinyText>Vyoma Saṃskṛta-Pāṭhaśālā · Official Catalog</ShinyText>
+            <ShinyText>
+              {liveFreeCourses ? 'Live from Edmingle · Free Courses Only' : loadingLive ? 'Syncing Live Free Courses…' : 'Vyoma Saṃskṛta-Pāṭhaśālā · Free Courses'}
+            </ShinyText>
           </p>
-          <SplitText text="Complete Sanskrit Courses Directory." as="h1" id="courses-title" className="lux-gal-hero__title" />
+          <SplitText text="Free Sanskrit Courses Directory." as="h1" id="courses-title" className="lux-gal-hero__title" />
           <p className="lux-gal-hero__lead">
-            Explore all {COURSES.length} official courses from Vyoma USA—spanning Vyakarana, Vedanta, Yoga, Ganita,
-            Devotional Texts, and Indian Knowledge Systems taught by renowned scholars.
+            Explore all {COURSES.length} free Sanskrit courses synced live from Vyoma’s learning platform—spanning Vyakarana,
+            Vedanta, Yoga, Ganita, Devotional Texts, and Indian Knowledge Systems.
           </p>
 
           <div className="lux-crs-summary">
             <div>
               <strong>{COURSES.length}</strong>
-              <span>Official Courses</span>
+              <span>Free Courses</span>
             </div>
             <div>
               <strong>{subjects.length - 1}</strong>

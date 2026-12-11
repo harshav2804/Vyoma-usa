@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy, startTransition, useCallback, useEffect, useState } from 'react';
 import { SiteContentProvider } from '../context/SiteContentContext';
+import SeoGeoTracker from '../components/common/SeoGeoTracker';
 import LogoIntro from '../components/common/LogoIntro';
 import PublicLayout from '../layouts/PublicLayout';
 import Home from '../pages/public/Home';
@@ -7,16 +8,61 @@ import SmartImage from '../components/common/SmartImage';
 import Button from '../components/common/Button';
 import { LINKS, SITE_PAGES, IMAGES } from '../utils/constants';
 
-const Gallery = lazy(() => import('../pages/public/Gallery'));
-const Learning = lazy(() => import('../pages/public/Learning'));
-const Testimonials = lazy(() => import('../pages/public/Testimonials'));
-const Apps = lazy(() => import('../pages/public/Apps'));
-const OurWork = lazy(() => import('../pages/public/OurWork'));
-const JoinUs = lazy(() => import('../pages/public/JoinUs'));
-const Donate = lazy(() => import('../pages/public/Donate'));
-const MatchingDonations = lazy(() => import('../pages/public/MatchingDonations'));
-const About = lazy(() => import('../pages/public/About'));
-const AdminPanel = lazy(() => import('../pages/admin/AdminPanel'));
+// Named chunk loaders so we can prefetch pages on hover & idle for 0ms route switching
+const loadGallery = () => import('../pages/public/Gallery');
+const loadLearning = () => import('../pages/public/Learning');
+const loadTestimonials = () => import('../pages/public/Testimonials');
+const loadApps = () => import('../pages/public/Apps');
+const loadOurWork = () => import('../pages/public/OurWork');
+const loadJoinUs = () => import('../pages/public/JoinUs');
+const loadDonate = () => import('../pages/public/Donate');
+const loadMatchingDonations = () => import('../pages/public/MatchingDonations');
+const loadMatchingConfirm = () => import('../pages/public/MatchingConfirm');
+const loadAbout = () => import('../pages/public/About');
+const loadAdminPanel = () => import('../pages/admin/AdminPanel');
+
+const Gallery = lazy(loadGallery);
+const Learning = lazy(loadLearning);
+const Testimonials = lazy(loadTestimonials);
+const Apps = lazy(loadApps);
+const OurWork = lazy(loadOurWork);
+const JoinUs = lazy(loadJoinUs);
+const Donate = lazy(loadDonate);
+const MatchingDonations = lazy(loadMatchingDonations);
+const MatchingConfirm = lazy(loadMatchingConfirm);
+const About = lazy(loadAbout);
+const AdminPanel = lazy(loadAdminPanel);
+
+const PREFETCH_MAP = [
+  ['/gallery', loadGallery],
+  ['/courses', loadLearning],
+  ['/learning', loadLearning],
+  ['/testimonials', loadTestimonials],
+  ['/apps', loadApps],
+  ['/our-work', loadOurWork],
+  ['/join-us', loadJoinUs],
+  ['/volunteer', loadJoinUs],
+  ['/membership', loadJoinUs],
+  ['/contact', loadJoinUs],
+  ['/donate', loadDonate],
+  ['/matching-donations', loadMatchingDonations],
+  ['/matching-donation', loadMatchingDonations],
+  ['/about', loadAbout],
+];
+
+function prefetchRoute(pathname) {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  for (const [prefix, loader] of PREFETCH_MAP) {
+    if (clean === prefix || clean.startsWith(`${prefix}/`)) {
+      loader();
+      return;
+    }
+  }
+}
+
+function normalizePath(p) {
+  return (p || '/').replace(/\/+$/, '') || '/';
+}
 
 function PageFallback() {
   return (
@@ -66,16 +112,138 @@ function NotFound() {
 }
 
 export default function App() {
-  const path = window.location.pathname.replace(/\/+$/, '') || '/';
-  const isAdminRoute = path === '/admin' || path.startsWith('/admin/');
+  const [path, setPath] = useState(() => normalizePath(window.location.pathname));
+  const isAdminRoute = path === '/vyomaadmin' || path.startsWith('/vyomaadmin/');
   const page = SITE_PAGES[path];
+
+  const navigateTo = useCallback((urlObj, replace = false) => {
+    const nextPath = normalizePath(urlObj.pathname);
+    const fullTarget = `${urlObj.pathname}${urlObj.search}${urlObj.hash}`;
+    const currentFull = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+    if (fullTarget !== currentFull) {
+      if (replace) {
+        window.history.replaceState(null, '', fullTarget);
+      } else {
+        window.history.pushState(null, '', fullTarget);
+      }
+    }
+
+    startTransition(() => {
+      setPath(nextPath);
+    });
+
+    if (urlObj.hash) {
+      const targetId = urlObj.hash.slice(1);
+      requestAnimationFrame(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+        }
+      });
+    } else {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  // Zero-lag SPA navigation: intercept internal <a> clicks + handle browser Back/Forward
+  useEffect(() => {
+    const onPopState = () => {
+      startTransition(() => {
+        setPath(normalizePath(window.location.pathname));
+      });
+      if (!window.location.hash) {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      }
+    };
+
+    const onClick = (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return;
+      }
+      const anchor = e.target?.closest?.('a[href]');
+      if (!anchor) return;
+      if (anchor.target && anchor.target !== '_self') return;
+      if (anchor.hasAttribute('download')) return;
+
+      const rawHref = anchor.getAttribute('href') || '';
+      if (
+        !rawHref ||
+        rawHref.startsWith('#') ||
+        rawHref.startsWith('mailto:') ||
+        rawHref.startsWith('tel:') ||
+        rawHref.startsWith('javascript:')
+      ) {
+        return;
+      }
+
+      let url;
+      try {
+        url = new URL(anchor.href, window.location.origin);
+      } catch {
+        return;
+      }
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname.startsWith('/api/')) return;
+
+      e.preventDefault();
+      navigateTo(url);
+    };
+
+    // Prefetch lazy page chunk immediately on hover/touchstart for 0ms switching
+    const onHover = (e) => {
+      const anchor = e.target?.closest?.('a[href]');
+      if (!anchor) return;
+      const rawHref = anchor.getAttribute('href') || '';
+      if (!rawHref.startsWith('/')) return;
+      prefetchRoute(rawHref.split(/[?#]/)[0]);
+    };
+
+    window.addEventListener('popstate', onPopState);
+    document.addEventListener('click', onClick);
+    document.addEventListener('pointerenter', onHover, true);
+    document.addEventListener('touchstart', onHover, { passive: true, capture: true });
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      document.removeEventListener('click', onClick);
+      document.removeEventListener('pointerenter', onHover, true);
+      document.removeEventListener('touchstart', onHover, true);
+    };
+  }, [navigateTo]);
+
+  // Background-warm primary public routes during browser idle time so switching is instantaneous
+  useEffect(() => {
+    if (isAdminRoute) return undefined;
+    const warm = () => {
+      loadAbout();
+      loadOurWork();
+      loadLearning();
+      loadDonate();
+      loadApps();
+      loadGallery();
+      loadTestimonials();
+      loadJoinUs();
+      loadMatchingDonations();
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 2200 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(warm, 1200);
+    return () => clearTimeout(timer);
+  }, [isAdminRoute]);
+
   useEffect(() => {
     const title = isAdminRoute
       ? 'Admin Studio | Vyoma USA'
       : page
       ? `${page.title} | Vyoma USA`
       : 'Vyoma USA | Preserving Knowledge. Connecting Generations.';
-    const description = page?.description || 'Vyoma Sanskrit E-Learning Inc. is a U.S. nonprofit educational organization making Sanskrit education accessible through technology, teaching and community initiatives.';
+    const description =
+      page?.description ||
+      'Vyoma Sanskrit E-Learning Inc. is a U.S. nonprofit educational organization making Sanskrit education accessible through technology, teaching and community initiatives.';
     document.title = title;
     document.querySelector('meta[name="description"]')?.setAttribute('content', description);
     document.querySelector('meta[property="og:title"]')?.setAttribute('content', title);
@@ -85,6 +253,7 @@ export default function App() {
 
   return (
     <SiteContentProvider>
+      <SeoGeoTracker path={path} isAdminRoute={isAdminRoute} />
       {isAdminRoute ? (
         <Suspense fallback={<PageFallback />}>
           <AdminPanel />
@@ -92,7 +261,7 @@ export default function App() {
       ) : (
         <>
           <LogoIntro />
-          <PublicLayout>
+          <PublicLayout activePath={path}>
             <Suspense fallback={<PageFallback />}>
               {path === '/' ? (
                 <Home />
@@ -112,6 +281,8 @@ export default function App() {
                 <Donate />
               ) : path === '/matching-donations' || path === '/matching-donation' ? (
                 <MatchingDonations />
+              ) : path === '/matching-confirm' ? (
+                <MatchingConfirm />
               ) : path === '/about' || path.startsWith('/about/') ? (
                 <About />
               ) : page ? (

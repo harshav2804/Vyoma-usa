@@ -238,28 +238,9 @@ export default function OurWork() {
               <strong><CountUpNumber target={5} /></strong>
               <span>Official Portals</span>
             </div>
-            <div>
-              <strong><CountUpNumber target={liveStats.courses} suffix="+" /></strong>
-              <span>Unique Courses</span>
-            </div>
-            <div>
-              <strong><CountUpNumber target={liveStats.users} suffix="+" /></strong>
-              <span>Registered Learners</span>
-            </div>
           </div>
         </div>
       </section>
-
-      {/* Kinetic Portal Marquee Ribbon */}
-      <div className="rb-ribbon-band" aria-hidden="true">
-        <MarqueeTrack slow>
-          {ribbonItems.map((label) => (
-            <span className="rb-ribbon-pill" key={label}>
-              <i /> {label}
-            </span>
-          ))}
-        </MarqueeTrack>
-      </div>
 
       {/* 2. Four Core Areas of Work */}
       <section className="lux-work-areas" aria-labelledby="areas-title">
@@ -440,40 +421,6 @@ export default function OurWork() {
               </BlurReveal>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* 5. Royal-Sapphire Closing CTA */}
-      <section className="noir-closing" aria-label="Support Vyoma USA">
-        <div className="container">
-          <StarBorderCard className="lux-work-star">
-            <div className="noir-closing__card">
-              <FloatingMotes />
-              <div className="noir-closing__copy">
-                <p className="noir-kicker noir-kicker--gold">
-                  <span className="noir-kicker__line" aria-hidden="true" />
-                  <ShinyText>Support Accessible Sanskrit Learning</ShinyText>
-                </p>
-                <h2>Partner with Vyoma to keep knowledge open to all.</h2>
-                <p>
-                  {ORG.legalName} · 501(c)(3) Public Charity · EIN {ORG.ein}
-                </p>
-              </div>
-              <div className="noir-closing__actions">
-                <Magnet>
-                  <a href={LINKS.donate} target="_blank" rel="noopener noreferrer" className="noir-gold-btn">
-                    <span>Donate Now</span>
-                    <Icon name="external" size={14} />
-                  </a>
-                </Magnet>
-                <Magnet>
-                  <a href="/courses" className="noir-outline-btn">
-                    <span>Explore Courses</span>
-                  </a>
-                </Magnet>
-              </div>
-            </div>
-          </StarBorderCard>
         </div>
       </section>
     </ClickSpark>

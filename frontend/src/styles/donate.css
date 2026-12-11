@@ -1,0 +1,1399 @@
+/* ==========================================================================
+   Vyoma USA — Redesigned Donate Page (.dn-*)
+   Exact 5-Color Vyoma Blue Palette: #0756A6, #2389D1, #87BDE9, #E8F3FC, #FFFFFF
+   Sole Font: Shobhika · 100% Mobile Responsive
+   ========================================================================== */
+
+.dn-page {
+  background: #FFFFFF;
+  color: #16324f;
+  overflow-x: clip;
+}
+
+/* 1. Executive Split Giving Hero */
+.dn-hero {
+  position: relative;
+  padding: clamp(2.25rem, 4vw, 3.75rem) 0 clamp(3rem, 5vw, 4.5rem);
+  background: linear-gradient(180deg, #E8F3FC 0%, #F5FAFF 58%, #FFFFFF 100%);
+  border-bottom: 1px solid rgba(7, 86, 166, 0.1);
+}
+
+.dn-hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(1.75rem, 4vw, 3.5rem);
+  align-items: start;
+}
+
+.dn-hero__left {
+  display: grid;
+  gap: 1.15rem;
+  min-width: 0;
+  padding-top: 0.35rem;
+}
+
+.dn-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #2389D1;
+}
+
+.dn-crumb a {
+  color: #0756A6;
+  text-decoration: none;
+}
+
+.dn-crumb a:hover {
+  text-decoration: underline;
+}
+
+.dn-trust-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-self: start;
+  padding: 0.38rem 0.9rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid rgba(7, 86, 166, 0.18);
+  color: #0756A6;
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 6px 18px -12px rgba(7, 86, 166, 0.25);
+}
+
+.dn-trust-pill button {
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(7, 86, 166, 0.24);
+  background: #E8F3FC;
+  color: #0756A6;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dn-trust-pill button:hover {
+  background: #0756A6;
+  color: #FFFFFF;
+}
+
+.dn-hero__title {
+  margin: 0;
+  font-size: clamp(2.1rem, 4.4vw, 3.35rem);
+  line-height: 1.08;
+  color: #0756A6;
+  letter-spacing: -0.015em;
+}
+
+.dn-hero__lead {
+  margin: 0;
+  font-size: clamp(1rem, 1.35vw, 1.12rem);
+  line-height: 1.65;
+  color: #274463;
+  max-width: 54ch;
+}
+
+.dn-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.dn-stat {
+  padding: 0.9rem 0.95rem;
+  border-radius: 16px;
+  background: #FFFFFF;
+  border: 1px solid rgba(7, 86, 166, 0.14);
+  box-shadow: 0 10px 26px -18px rgba(7, 86, 166, 0.35);
+}
+
+.dn-stat strong {
+  display: block;
+  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+  line-height: 1.1;
+  color: #0756A6;
+}
+
+.dn-stat span {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #4a6887;
+}
+
+.dn-guarantees {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.25rem;
+  padding: 1rem 1.15rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(7, 86, 166, 0.12);
+}
+
+.dn-guarantees__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.88rem;
+  color: #1f3c5c;
+  line-height: 1.45;
+}
+
+.dn-guarantees__item svg {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+  color: #2389D1;
+}
+
+/* Right Column: Executive Giving Studio Card */
+.dn-console {
+  background: #FFFFFF;
+  border-radius: 24px;
+  border: 1px solid rgba(7, 86, 166, 0.16);
+  box-shadow: 0 24px 54px -26px rgba(7, 86, 166, 0.34);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.dn-console__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.35rem;
+  background: linear-gradient(90deg, #0756A6 0%, #2389D1 100%);
+  color: #FFFFFF;
+}
+
+.dn-console__top strong {
+  font-size: 1rem;
+  letter-spacing: 0.01em;
+}
+
+.dn-console__secure {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dn-console__body {
+  padding: 1.25rem 1.35rem 1.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* 4-Tab Method Switcher */
+.dn-methods {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  padding: 0.35rem;
+  border-radius: 14px;
+  background: #E8F3FC;
+}
+
+.dn-method-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  min-height: 48px;
+  padding: 0.45rem 0.35rem;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: #1f446b;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  text-align: center;
+}
+
+.dn-method-btn strong {
+  font-size: 0.84rem;
+  line-height: 1.15;
+}
+
+.dn-method-btn span {
+  font-size: 0.68rem;
+  opacity: 0.82;
+  line-height: 1.1;
+}
+
+.dn-method-btn:hover {
+  background: rgba(255, 255, 255, 0.65);
+  color: #0756A6;
+}
+
+.dn-method-btn.is-active {
+  background: #0756A6;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px -8px rgba(7, 86, 166, 0.65);
+}
+
+/* Suggested Amount Pills */
+.dn-amounts-head {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #0756A6;
+  margin: 0;
+}
+
+.dn-amounts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.dn-amt {
+  min-height: 44px;
+  padding: 0.5rem 0.25rem;
+  border-radius: 12px;
+  border: 1.5px solid rgba(7, 86, 166, 0.2);
+  background: #FFFFFF;
+  color: #0756A6;
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.dn-amt:hover {
+  border-color: #2389D1;
+  background: #F5FAFF;
+}
+
+.dn-amt.is-selected {
+  background: #0756A6;
+  border-color: #0756A6;
+  color: #FFFFFF;
+  box-shadow: 0 8px 18px -10px rgba(7, 86, 166, 0.65);
+}
+
+.dn-impact-callout {
+  margin: 0;
+  padding: 0.72rem 0.95rem;
+  border-radius: 12px;
+  background: #F5FAFF;
+  border-left: 3.5px solid #2389D1;
+  font-size: 0.86rem;
+  color: #1c3a59;
+  line-height: 1.48;
+}
+
+/* Method Panels (Annual, Zelle, Match) */
+.dn-panel-box {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1.15rem;
+  border-radius: 16px;
+  background: #F5FAFF;
+  border: 1px solid rgba(7, 86, 166, 0.15);
+}
+
+.dn-panel-tag {
+  display: inline-block;
+  justify-self: start;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: #E8F3FC;
+  color: #0756A6;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.dn-panel-box h3 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #0756A6;
+}
+
+.dn-panel-box p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #264463;
+  line-height: 1.55;
+}
+
+.dn-zelle-num {
+  margin: 0;
+  font-size: clamp(1.3rem, 3vw, 1.65rem);
+  font-weight: 700;
+  color: #0756A6;
+  letter-spacing: 0.02em;
+}
+
+.dn-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem 1.25rem;
+  border-radius: 999px;
+  border: 0;
+  background: linear-gradient(90deg, #0756A6 0%, #2389D1 100%);
+  color: #FFFFFF;
+  font-size: 0.96rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.dn-cta-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px -12px rgba(7, 86, 166, 0.65);
+  color: #FFFFFF;
+}
+
+.dn-cta-btn--soft {
+  background: #FFFFFF;
+  color: #0756A6;
+  border: 1.5px solid #0756A6;
+}
+
+.dn-cta-btn--soft:hover {
+  background: #E8F3FC;
+  color: #0756A6;
+}
+
+.dn-fine {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #547290;
+  text-align: center;
+  line-height: 1.45;
+}
+
+/* 2. Where Your Gift Goes — 4-Pillar Impact Grid */
+.dn-section {
+  padding: clamp(3rem, 5.5vw, 4.75rem) 0;
+}
+
+.dn-section--tint {
+  background: #F5FAFF;
+  border-block: 1px solid rgba(7, 86, 166, 0.1);
+}
+
+.dn-head {
+  display: grid;
+  gap: 0.45rem;
+  margin-bottom: clamp(1.6rem, 3vw, 2.4rem);
+  max-width: 62ch;
+}
+
+.dn-eyebrow {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #2389D1;
+}
+
+.dn-head h2 {
+  margin: 0;
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  color: #0756A6;
+  line-height: 1.15;
+}
+
+.dn-head p {
+  margin: 0;
+  font-size: 0.98rem;
+  color: #355474;
+  line-height: 1.6;
+}
+
+.dn-impact-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+
+.dn-impact-card {
+  display: grid;
+  gap: 0.65rem;
+  align-content: start;
+  padding: 1.35rem 1.25rem;
+  border-radius: 18px;
+  background: #FFFFFF;
+  border: 1px solid rgba(7, 86, 166, 0.14);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dn-impact-card:hover {
+  transform: translateY(-3px);
+  border-color: #2389D1;
+  box-shadow: 0 18px 34px -22px rgba(7, 86, 166, 0.35);
+}
+
+.dn-impact-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dn-impact-card__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #E8F3FC;
+  color: #0756A6;
+  display: grid;
+  place-items: center;
+}
+
+.dn-impact-card__num {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #87BDE9;
+}
+
+.dn-impact-card h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: #0756A6;
+}
+
+.dn-impact-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #355474;
+  line-height: 1.55;
+}
+
+/* 3. Employer Matching Spotlight Banner */
+.dn-match-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) auto;
+  gap: 1.5rem;
+  align-items: center;
+  padding: clamp(1.5rem, 3.5vw, 2.5rem);
+  border-radius: 24px;
+  background: linear-gradient(135deg, #0756A6 0%, #1069bf 60%, #2389D1 100%);
+  color: #FFFFFF;
+  box-shadow: 0 22px 44px -24px rgba(7, 86, 166, 0.55);
+}
+
+.dn-match-card__copy {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.dn-match-card__eyebrow {
+  display: inline-block;
+  justify-self: start;
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #E8F3FC;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dn-match-card h2 {
+  margin: 0;
+  font-size: clamp(1.45rem, 2.6vw, 2rem);
+  color: #FFFFFF;
+  line-height: 1.18;
+}
+
+.dn-match-card p {
+  margin: 0;
+  font-size: 0.94rem;
+  color: #E8F3FC;
+  line-height: 1.55;
+  max-width: 58ch;
+}
+
+.dn-match-card__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 220px;
+}
+
+.dn-match-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 46px;
+  padding: 0.65rem 1.25rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0756A6;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.dn-match-btn:hover {
+  background: #E8F3FC;
+  color: #0756A6;
+}
+
+.dn-match-btn--ghost {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.dn-match-btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+
+/* 4. Simple 3-Step Strip */
+.dn-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+
+.dn-step {
+  display: grid;
+  gap: 0.45rem;
+  padding: 1.35rem;
+  border-radius: 18px;
+  background: #FFFFFF;
+  border: 1px solid rgba(7, 86, 166, 0.14);
+}
+
+.dn-step__num {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #0756A6;
+  color: #FFFFFF;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.dn-step h3 {
+  margin: 0.15rem 0 0;
+  font-size: 1.05rem;
+  color: #0756A6;
+}
+
+.dn-step p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #355474;
+  line-height: 1.55;
+}
+
+/* 5. FAQ Split Section */
+.dn-faq-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  gap: clamp(1.5rem, 4vw, 3rem);
+  align-items: start;
+}
+
+.dn-faq-aside {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.5rem;
+  border-radius: 20px;
+  background: #E8F3FC;
+  border: 1px solid rgba(7, 86, 166, 0.15);
+}
+
+.dn-faq-aside h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  color: #0756A6;
+}
+
+.dn-faq-aside p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #264463;
+  line-height: 1.55;
+}
+
+.dn-faq-contact {
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(7, 86, 166, 0.14);
+  font-size: 0.88rem;
+}
+
+.dn-faq-contact a {
+  color: #0756A6;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dn-faq-list {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.dn-faq-item {
+  border-radius: 16px;
+  background: #FFFFFF;
+  border: 1px solid rgba(7, 86, 166, 0.14);
+  overflow: hidden;
+}
+
+.dn-faq-item.is-open {
+  border-color: #2389D1;
+  box-shadow: 0 12px 26px -20px rgba(7, 86, 166, 0.35);
+}
+
+.dn-faq-q {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.05rem 1.2rem;
+  border: 0;
+  background: transparent;
+  color: #0756A6;
+  font-size: 0.98rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dn-faq-q i {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #E8F3FC;
+  color: #0756A6;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.dn-faq-a {
+  padding: 0 1.2rem 1.1rem;
+  font-size: 0.9rem;
+  color: #2d4b6a;
+  line-height: 1.6;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints (Tablet & Mobile)
+   ========================================================================== */
+@media (max-width: 980px) {
+  .dn-hero__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dn-impact-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dn-match-card {
+    grid-template-columns: 1fr;
+  }
+
+  .dn-match-card__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .dn-faq-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .dn-hero {
+    padding: 1.35rem 0 2.5rem;
+  }
+
+  .dn-hero__title {
+    font-size: 1.9rem;
+  }
+
+  .dn-stats-bar {
+    gap: 0.5rem;
+  }
+
+  .dn-stat {
+    padding: 0.7rem 0.6rem;
+    text-align: center;
+  }
+
+  .dn-stat strong {
+    font-size: 1.15rem;
+  }
+
+  .dn-stat span {
+    font-size: 0.7rem;
+  }
+
+  .dn-console {
+    border-radius: 18px;
+  }
+
+  .dn-console__top {
+    padding: 0.85rem 1rem;
+  }
+
+  .dn-console__body {
+    padding: 1rem;
+  }
+
+  .dn-methods {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dn-amounts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dn-impact-grid,
+  .dn-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .dn-match-card {
+    padding: 1.35rem 1.15rem;
+    border-radius: 18px;
+  }
+
+  .dn-match-card__actions {
+    flex-direction: column;
+  }
+
+  .dn-match-btn {
+    width: 100%;
+  }
+}
+
+
+/* PayPal Smart Buttons — flex column prevents CSS Grid from miscalculating dynamic PayPal Zoid iframe heights */
+.vy-pp-box {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.vy-pp-buttons {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+}
+
+/* Dedicated Debit / Credit Card Checkout Button */
+.dn-cta-btn--card {
+  background: #16324f;
+  color: #FFFFFF;
+}
+
+.dn-cta-btn--card:hover {
+  background: #0b2239;
+  color: #FFFFFF;
+  box-shadow: 0 12px 24px -12px rgba(22, 50, 79, 0.55);
+}
+
+@media (max-width: 640px) {
+  .dn-trust-pill {
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    padding: 0.32rem 0.65rem;
+    font-size: 0.71rem;
+    max-width: 100%;
+  }
+
+  .dn-trust-pill button {
+    padding: 0.14rem 0.45rem;
+    font-size: 0.68rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .dn-cta-btn {
+    height: 48px;
+    min-height: 48px;
+    padding: 0 1rem;
+    font-size: 0.88rem;
+    white-space: nowrap;
+  }
+}
+
+/* ==========================================================================
+   Referral Welcome Banner, Refer-a-Friend Card & Luxury Thank-You Popup
+   ========================================================================== */
+.dn-ref-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  color: #FFFFFF;
+  font-size: 0.86rem;
+  margin-bottom: 0.85rem;
+}
+
+.dn-refer-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: center;
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  border-radius: 22px;
+  background: linear-gradient(135deg, #F5FAFF 0%, #E8F3FC 100%);
+  border: 1px solid rgba(7, 86, 166, 0.16);
+}
+
+.dn-refer-card__copy h2 {
+  margin: 0.35rem 0 0.55rem;
+  font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+  color: #0756A6;
+}
+
+.dn-refer-card__copy p {
+  margin: 0;
+  color: #355474;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.dn-refer-card__tools {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.dn-refer-input,
+.dn-ty-refer__name {
+  width: 100%;
+  padding: 0.72rem 0.95rem;
+  border-radius: 12px;
+  border: 1px solid rgba(7, 86, 166, 0.22);
+  background: #FFFFFF;
+  color: #0756A6;
+  font-size: 0.92rem;
+  font-family: inherit;
+}
+
+/* Luxury Thank-You Celebration Popup */
+.dn-ty-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 1.1rem;
+  background: rgba(4, 24, 56, 0.68);
+  backdrop-filter: blur(8px);
+  overflow-y: auto;
+}
+
+.dn-ty-wrap {
+  width: 100%;
+  max-width: 660px;
+  margin: auto;
+}
+
+.dn-ty-star {
+  border-radius: 26px;
+}
+
+.dn-ty-modal {
+  position: relative;
+  border-radius: 24px;
+  background: #FFFFFF;
+  overflow: hidden;
+  box-shadow: 0 36px 80px -24px rgba(4, 24, 56, 0.65);
+}
+
+.dn-ty-close {
+  position: absolute;
+  top: 0.95rem;
+  right: 0.95rem;
+  z-index: 5;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(7, 86, 166, 0.4);
+  color: #FFFFFF;
+  font-size: 1.35rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.dn-ty-close:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.dn-ty-hero {
+  padding: 2rem 2rem 1.7rem;
+  text-align: center;
+  color: #FFFFFF;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(135, 189, 233, 0.35), transparent 55%),
+    linear-gradient(145deg, #0756A6 0%, #0d4b8e 55%, #2389D1 100%);
+}
+
+.dn-ty-crest {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 0.85rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(135, 189, 233, 0.6);
+  display: grid;
+  place-items: center;
+  color: #FFFFFF;
+}
+
+.dn-ty-sanskrit {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #E8F3FC;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.35rem;
+}
+
+.dn-ty-hero h2 {
+  margin: 0;
+  font-size: clamp(1.55rem, 3vw, 2.15rem);
+  color: #FFFFFF;
+}
+
+.dn-ty-sub {
+  margin: 0.6rem auto 0;
+  max-width: 48ch;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: #E8F3FC;
+}
+
+.dn-ty-body {
+  padding: 1.5rem 1.85rem 1.75rem;
+  display: grid;
+  gap: 1.05rem;
+}
+
+.dn-ty-receipt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.dn-ty-receipt-cell {
+  padding: 0.72rem 0.85rem;
+  border-radius: 12px;
+  background: #F5FAFF;
+  border: 1px solid rgba(7, 86, 166, 0.14);
+  display: grid;
+  gap: 0.15rem;
+}
+
+.dn-ty-receipt-cell span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #4f6f92;
+}
+
+.dn-ty-receipt-cell strong {
+  font-size: 0.86rem;
+  color: #0756A6;
+  word-break: break-all;
+}
+
+.dn-ty-status {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #166534;
+  background: #dcfce7;
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+}
+
+.dn-ty-primary-actions {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.dn-ty-secondary-btn {
+  padding: 0.65rem 1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(7, 86, 166, 0.22);
+  background: #FFFFFF;
+  color: #0756A6;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dn-ty-secondary-btn:hover {
+  background: #E8F3FC;
+}
+
+.dn-ty-refer {
+  padding: 1.15rem 1.2rem;
+  border-radius: 16px;
+  background: #F5FAFF;
+  border: 1px solid rgba(7, 86, 166, 0.16);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.dn-ty-refer__kicker {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #2389D1;
+}
+
+.dn-ty-refer h3 {
+  margin: 0.2rem 0 0.25rem;
+  font-size: 1.08rem;
+  color: #0756A6;
+}
+
+.dn-ty-refer p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #355474;
+  line-height: 1.5;
+}
+
+.dn-ty-refer__input-row {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.dn-ty-refer__link-box {
+  display: flex;
+  gap: 0.45rem;
+  align-items: stretch;
+}
+
+.dn-ty-refer__link-box input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.62rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid rgba(7, 86, 166, 0.2);
+  background: #FFFFFF;
+  color: #0756A6;
+  font-size: 0.82rem;
+}
+
+.dn-ty-refer__link-box button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.95rem;
+  border-radius: 10px;
+  border: none;
+  background: #0756A6;
+  color: #FFFFFF;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dn-ty-refer__link-box button:hover {
+  background: #2389D1;
+}
+
+.dn-ty-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.dn-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.48rem 0.85rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid rgba(7, 86, 166, 0.2);
+  color: #0756A6;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.dn-share-btn:hover {
+  background: #0756A6;
+  color: #FFFFFF;
+}
+
+@media (max-width: 720px) {
+  .dn-refer-card {
+    grid-template-columns: 1fr;
+  }
+
+  .dn-ty-receipt-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dn-ty-body {
+    padding: 1.2rem;
+  }
+}
+
+/* ==========================================================================
+   Featured High-Contrast Monthly & Yearly Recurring Giving QR Card
+   ========================================================================== */
+.dn-right-stack {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Balanced Left-Column Philanthropy & Stewardship Card */
+.dn-steward-card {
+  margin-top: 0.95rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 18px;
+  background: #FFFFFF;
+  border: 1px solid rgba(7, 86, 166, 0.14);
+  box-shadow: 0 14px 32px -24px rgba(7, 86, 166, 0.28);
+  display: grid;
+  gap: 0.85rem;
+}
+
+.dn-steward-card__verse {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #E8F3FC;
+}
+
+.dn-steward-card__verse span {
+  display: block;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #0756A6;
+}
+
+.dn-steward-card__verse p {
+  margin: 0.2rem 0 0;
+  font-size: 0.84rem;
+  color: #4f6f92;
+  font-style: italic;
+}
+
+.dn-steward-card__rows {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.dn-steward-card__rows > div {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 0.65rem;
+  align-items: baseline;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: #2c4a69;
+}
+
+.dn-steward-card__rows strong {
+  color: #0756A6;
+  font-size: 0.86rem;
+}
+
+.dn-steward-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid #E8F3FC;
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: #0756A6;
+}
+
+.dn-qr-card {
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #0756A6 0%, #0b4a90 55%, #2389D1 100%);
+  border: 1px solid rgba(135, 189, 233, 0.45);
+  box-shadow: 0 20px 44px -22px rgba(7, 86, 166, 0.58);
+}
+
+.dn-qr-card__code {
+  flex-shrink: 0;
+  padding: 0.5rem;
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow: 0 12px 26px -12px rgba(4, 24, 56, 0.55);
+  display: block;
+  transition: transform 0.18s ease;
+}
+
+.dn-qr-card__code:hover {
+  transform: scale(1.04);
+}
+
+.dn-qr-card__code img {
+  display: block;
+  width: 102px;
+  height: 102px;
+  object-fit: contain;
+}
+
+.dn-qr-card__copy {
+  display: grid;
+  gap: 0.32rem;
+  min-width: 0;
+  color: #FFFFFF;
+}
+
+.dn-qr-card__tag {
+  display: inline-block;
+  justify-self: start;
+  padding: 0.18rem 0.62rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #FFFFFF;
+}
+
+.dn-qr-card__copy strong {
+  font-size: 1.08rem;
+  color: #FFFFFF;
+  line-height: 1.25;
+}
+
+.dn-qr-card__copy p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #E8F3FC;
+}
+
+.dn-qr-card__copy p strong {
+  font-size: inherit;
+  color: #FFFFFF;
+}
+
+.dn-qr-card__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  justify-self: start;
+  margin-top: 0.35rem;
+  padding: 0.52rem 1rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0756A6;
+  font-size: 0.83rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 8px 20px -10px rgba(4, 24, 56, 0.5);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.dn-qr-card__btn:hover {
+  transform: translateY(-1px);
+  background: #E8F3FC;
+  color: #0756A6;
+}
+
+.dn-panel-qr {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  background: #F5FAFF;
+  border: 1px solid rgba(7, 86, 166, 0.14);
+}
+
+.dn-panel-qr img {
+  width: 82px;
+  height: 82px;
+  padding: 0.3rem;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid rgba(7, 86, 166, 0.12);
+  flex-shrink: 0;
+}
+
+.dn-panel-qr strong {
+  display: block;
+  font-size: 0.88rem;
+  color: #0756A6;
+}
+
+.dn-panel-qr span {
+  display: block;
+  font-size: 0.8rem;
+  color: #355474;
+  line-height: 1.45;
+  margin-top: 0.15rem;
+}
+
+@media (max-width: 520px) {
+  .dn-qr-card {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .dn-qr-card__tag,
+  .dn-qr-card__btn {
+    justify-self: center;
+  }
+}

@@ -139,12 +139,12 @@ export default function Apps() {
                 <span>Official Release</span>
               </div>
               <div>
-                <strong><CountUpNumber target={liveStats.courses} suffix="+" /></strong>
-                <span>Courses Ready</span>
+                <strong>Free Access</strong>
+                <span>Synced Across Devices</span>
               </div>
               <div>
-                <strong><CountUpNumber target={liveStats.users} suffix="+" /></strong>
-                <span>Active Learners</span>
+                <strong>Audio &amp; Video</strong>
+                <span>Self-Paced &amp; Live</span>
               </div>
             </div>
           </div>
@@ -338,40 +338,6 @@ export default function Apps() {
               </BlurReveal>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* 5. Royal-Sapphire Closing Invitation */}
-      <section className="noir-closing" aria-label="Support Vyoma digital tools">
-        <div className="container">
-          <StarBorderCard className="lux-work-star">
-            <div className="noir-closing__card">
-              <FloatingMotes />
-              <div className="noir-closing__copy">
-                <p className="noir-kicker noir-kicker--gold">
-                  <span className="noir-kicker__line" aria-hidden="true" />
-                  <ShinyText>Sustain Free Sanskrit Technology</ShinyText>
-                </p>
-                <h2>Help keep Vyoma’s apps &amp; courses open to every learner.</h2>
-                <p>
-                  {ORG.legalName} · 501(c)(3) Public Charity · EIN {ORG.ein}
-                </p>
-              </div>
-              <div className="noir-closing__actions">
-                <Magnet>
-                  <a href={LINKS.donate} target="_blank" rel="noopener noreferrer" className="noir-gold-btn">
-                    <span>Donate Now</span>
-                    <Icon name="external" size={14} />
-                  </a>
-                </Magnet>
-                <Magnet>
-                  <a href="/courses" className="noir-outline-btn">
-                    <span>View 215+ Courses</span>
-                  </a>
-                </Magnet>
-              </div>
-            </div>
-          </StarBorderCard>
         </div>
       </section>
     </ClickSpark>

@@ -3,6 +3,7 @@ services:
     name: vyoma-usa
     runtime: node
     plan: free
+    buildCommand: npm --prefix backend install && npm --prefix frontend install && npm --prefix frontend run build
     buildCommand: npm --prefix backend install && npm --prefix frontend install --include=dev && npm --prefix frontend run build
     startCommand: npm --prefix backend start
     healthCheckPath: /api/health
@@ -17,6 +18,8 @@ services:
         value: admin
       - key: ADMIN_PASSWORD
         sync: false
+      - key: ADMIN_ALLOWED_EMAILS
+        sync: false
       - key: EDMINGLE_BASE_URL
         value: https://vyoma-api.edmingle.com/nuSource/api/v1
       - key: EDMINGLE_API_KEY
@@ -29,4 +32,24 @@ services:
         sync: false
       - key: EDMINGLE_PASSWORD
         sync: false
+      - key: PAYPAL_MODE
+        value: sandbox
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_CLIENT_SECRET
+        sync: false
+      - key: PAYPAL_CURRENCY
+        value: USD
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        value: '"Vyoma Sanskrit E-Learning Inc." <support@vyomausa.org>'
+      - key: DONATION_NOTIFY_EMAIL
+        value: support@vyomausa.org
 

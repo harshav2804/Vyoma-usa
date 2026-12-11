@@ -4,6 +4,10 @@
   "start_url": "/",
   "display": "browser",
   "background_color": "#FFFFFF",
-  "theme_color": "#0F62B3",
-  "icons": [{ "src": "/assets/images/vyoma-logo-640.png", "sizes": "640x311", "type": "image/png" }]
+  "theme_color": "#0756A6",
+  "icons": [
+    { "src": "/favicon.png", "sizes": "64x64", "type": "image/png" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/vyoma-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
 }

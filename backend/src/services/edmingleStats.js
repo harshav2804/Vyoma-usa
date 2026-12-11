@@ -1,9 +1,83 @@
-const DEFAULT_REFRESH_MS = 10 * 60 * 1000; // Refresh from Edmingle every 10 minutes
+const DEFAULT_REFRESH_MS = 5 * 60 * 1000; // Refresh live from Edmingle every 5 minutes
 
 let currentApiKey = (process.env.EDMINGLE_API_KEY || '').trim();
 let cachedStats = null; // { courses, users, teachers, formatted: { courses, users, teachers }, updatedAt }
+let cachedFreeCourses = null; // { items: [], count: 0, updatedAt }
 let inflightRefresh = null;
+let inflightFreeCourses = null;
 let refreshTimer = null;
+
+function stripHtml(html = '') {
+  return String(html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function detectCourseSubject(name = '', desc = '', category = '') {
+  const cat = String(category || '').trim();
+  if (cat && !/^\d+$/.test(cat) && !/^(sanskrit|default|general|uncategorized|other|all|none|course|courses)$/i.test(cat)) return cat;
+  const text = `${name} ${desc}`.toLowerCase();
+  if (/\b(vyakarana|grammar|panini|ashtadhyayi|laghu|siddhanta|kaumudi|sandhi|samasa|dhatu|vibhakti|karaka|subanta|tinganta)\b/.test(text))
+    return 'Vyakarana & Grammar';
+  if (/\b(gita|geeta|vedanta|upanishad|brahma\s*sutra|shankara|advaita|bhagavad|tattvabodha|atman|vivekachudamani)\b/.test(text))
+    return 'Vedanta & Bhagavad Gita';
+  if (/\b(ramayana|mahabharata|sundarakanda|valmiki|purana|bhagavata|itihasa|yuddhakanda|ayodhyakanda)\b/.test(text))
+    return 'Ramayana & Itihasa';
+  if (/\b(stotra|sahasranama|ashtakam|suprabhatam|lalita|vishnu|shiva|devi|bhakti|gitagovinda|devotional|stotram|namavali|stotras)\b/.test(text))
+    return 'Devotional Texts & Stotras';
+  if (/\b(spoken|conversation|sambhashana|fluent|everyday|beginner|getting started|pravesha|parichaya|level\s*1|basic\s*sanskrit|learn\s*sanskrit)\b/.test(text))
+    return 'Spoken & Beginner Sanskrit';
+  if (/\b(veda|vedic|sukta|mantra|chanting|rudram|chamakam|purusha\s*sukta|taittiriya|rigveda|yajurveda|samaveda)\b/.test(text))
+    return 'Vedic Chanting & Mantras';
+  if (/\b(yoga|patanjali|sankhya|nyaya|mimamsa|darshana|tarka|vaisheshika|dharma\s*shastra|arthashastra|kautilya|rajaniti)\b/.test(text))
+    return 'Yoga & Darshana';
+  if (/\b(kavya|kalidasa|raghuvamsha|meghaduta|kumarasambhava|subhashita|panchatantra|hitopadesha|sahitya|chandas|alankara|natya|amarakosha)\b/.test(text))
+    return 'Kavya & Sahitya';
+  if (/\b(child|children|kids|youth|balavihara|camp|story|stories|junior|school|family)\b/.test(text))
+    return 'Children & Youth';
+  if (/\b(ganita|math|astronomy|ayurveda|iks|indian knowledge|science|vastu|sangeeta|music|script|sharada|grantha|devanagari)\b/.test(text))
+    return 'Indian Knowledge Systems';
+  return 'Sanskrit Studies';
+}
+
+function detectCourseLanguage(name = '', desc = '', detailLanguages = []) {
+  const fromApi = Array.isArray(detailLanguages)
+    ? detailLanguages.map((l) => String(l?.language_name || l || '').trim()).filter(Boolean)
+    : [];
+  if (fromApi.length > 0) return fromApi[0];
+  const titleText = String(name || '').toLowerCase();
+  const fullText = `${name} ${desc}`.toLowerCase();
+  if (/\bkannada\b/.test(titleText)) return 'Kannada';
+  if (/\btamil\b/.test(titleText)) return 'Tamil';
+  if (/\btelugu\b/.test(titleText)) return 'Telugu';
+  if (/\bhindi\b/.test(titleText)) return 'Hindi';
+  if (/\bmalayalam\b/.test(titleText)) return 'Malayalam';
+  if (/\bmarathi\b/.test(titleText)) return 'Marathi';
+  if (/\b(in sanskrit|sanskrit medium|संस्कृत)\b/.test(titleText)) return 'Sanskrit';
+  if (/\bin kannada\b/.test(fullText)) return 'Kannada';
+  if (/\bin tamil\b/.test(fullText)) return 'Tamil';
+  if (/\bin telugu\b/.test(fullText)) return 'Telugu';
+  if (/\bin hindi\b/.test(fullText)) return 'Hindi';
+  if (/\bin malayalam\b/.test(fullText)) return 'Malayalam';
+  return 'English';
+}
+
+function extractDurationHours(detailDuration, desc = '') {
+  const num = parseFloat(String(detailDuration || '').replace(/[^\d.]/g, ''));
+  if (Number.isFinite(num) && num > 0 && num < 500) return String(Math.round(num));
+  const hrMatch = String(desc || '').match(/(\d+(?:\.\d+)?)\s*(?:\+?\s*)?(?:hours?|hrs?)\b/i);
+  if (hrMatch) return String(Math.round(parseFloat(hrMatch[1])));
+  const clsMatch = String(desc || '').match(/(\d+)\s*(?:classes|sessions|lectures|episodes|lessons)\b/i);
+  if (clsMatch) return String(Math.max(1, Math.round(parseInt(clsMatch[1], 10) * 1)));
+  return '6';
+}
 
 function getConfig() {
   return {
@@ -106,7 +180,12 @@ async function fetchLiveEdmingleStats() {
         const hasType = cfs.some((c) => c.field_display_name === 'Type' && c.field_value);
         return hasStatus && hasType && Number(b.enrollments) > 0;
       });
-      const courses = publishedCourses.length || Number(bundlesRes?.page_context?.total_rows);
+      const uniqueCourseNames = new Set(
+        publishedCourses
+          .map((b) => String(b.bundle_name || '').trim().toLowerCase())
+          .filter(Boolean)
+      );
+      const courses = uniqueCourseNames.size || publishedCourses.length || Number(bundlesRes?.page_context?.total_rows);
 
       const users = Number(studentsRes?.page_context?.total_rows);
 
@@ -192,10 +271,154 @@ function applyEdmingleStatsToContent(contentData) {
   return next;
 }
 
+async function fetchLiveFreeCourses(forceRefresh = false) {
+  const MAX_AGE_MS = 15 * 60 * 1000;
+  if (!forceRefresh && cachedFreeCourses && Date.now() - cachedFreeCourses.fetchedMs < MAX_AGE_MS) {
+    return cachedFreeCourses;
+  }
+  if (inflightFreeCourses) return inflightFreeCourses;
+
+  inflightFreeCourses = (async () => {
+    const cfg = getConfig();
+    const t0 = Date.now();
+    try {
+      if (!currentApiKey) {
+        currentApiKey = (process.env.EDMINGLE_API_KEY || '').trim();
+        if (!currentApiKey) await loginForFreshKey();
+      }
+
+      const [bundlesRes, coursesRes] = await Promise.all([
+        edmingleGet(`/bundles/list?organization_id=${encodeURIComponent(cfg.orgId)}&page=1&per_page=1000`),
+        edmingleGet('/organization/courses?page=1&per_page=2000'),
+      ]);
+
+      const courseMetaMap = new Map();
+      for (const c of Array.isArray(coursesRes?.courses) ? coursesRes.courses : []) {
+        courseMetaMap.set(String(c.course_id), {
+          cost: Number(c.cost || 0),
+          category: String(c.category || '').trim(),
+          img: String(c.img_url || '').trim(),
+        });
+      }
+
+      const bundles = Array.isArray(bundlesRes?.bundle) ? bundlesRes.bundle : [];
+      const published = bundles.filter((b) => {
+        const inOrg = Array.isArray(b.published_org_ids) && b.published_org_ids.map(String).includes(cfg.orgId);
+        if (!inOrg || Number(b.is_archived) === 1) return false;
+        const cfs = Array.isArray(b.customfield_data) ? b.customfield_data : [];
+        const hasStatus = cfs.some((c) => c.field_display_name === 'Status' && c.field_value);
+        const hasType = cfs.some((c) => c.field_display_name === 'Type' && c.field_value);
+        return hasStatus && hasType && Number(b.enrollments) > 0;
+      });
+
+      // Deduplicate by normalized bundle_name (keep highest-enrollment entry)
+      const byName = new Map();
+      for (const b of published) {
+        const nameKey = String(b.bundle_name || '').trim().toLowerCase();
+        if (!nameKey) continue;
+        const prev = byName.get(nameKey);
+        if (!prev || Number(b.enrollments || 0) > Number(prev.enrollments || 0)) {
+          byName.set(nameKey, b);
+        }
+      }
+      const uniqueBundles = Array.from(byName.values());
+
+      // Verify bundle-level cost === 0 in fast parallel batches (concurrency 25) so ZERO paid courses slip through
+      const CONCURRENCY = 25;
+      const verifiedFree = [];
+      for (let i = 0; i < uniqueBundles.length; i += CONCURRENCY) {
+        const chunk = uniqueBundles.slice(i, i + CONCURRENCY);
+        const results = await Promise.all(
+          chunk.map(async (b) => {
+            const cids = Array.isArray(b.course_ids) ? b.course_ids.map(String) : [];
+            const innerPaid = cids.some((id) => (courseMetaMap.get(id)?.cost || 0) > 0);
+            if (innerPaid) return null;
+
+            let detail = null;
+            try {
+              const dRes = await edmingleGet(`/bundles/${b.bundle_id}`);
+              detail = dRes?.bundle || null;
+            } catch {
+              detail = null;
+            }
+
+            if (detail) {
+              const bCost = Number(detail.cost || 0);
+              const bActual = Number(detail.actual_cost || 0);
+              if (bCost > 0 || bActual > 0) return null; // Paid course — strictly excluded!
+            }
+
+            const cfs = Array.isArray(b.customfield_data) ? b.customfield_data : [];
+            const typeVal = cfs.find((c) => c.field_display_name === 'Type')?.field_value || 'Free Course';
+            const statusVal = cfs.find((c) => c.field_display_name === 'Status')?.field_value || 'Ongoing';
+            const firstCourseMeta = cids.map((id) => courseMetaMap.get(id)).find(Boolean) || {};
+            const slug = String(b.pretty_name || '').trim();
+            const courseUrl = slug
+              ? `https://www.sanskritfromhome.org/course-details/${slug}-${b.bundle_id}`
+              : `https://www.sanskritfromhome.org/course-details/${b.bundle_id}`;
+
+            const cleanName = String(b.bundle_name || '').trim();
+            const cleanDesc = stripHtml(b.bundle_description || detail?.bundle_description || '');
+
+            return {
+              sl: String(b.bundle_id),
+              id: `edm-${b.bundle_id}`,
+              name: cleanName,
+              url: courseUrl,
+              nature: String(typeVal).trim() || 'Free Course',
+              subject: detectCourseSubject(cleanName, cleanDesc, firstCourseMeta.category),
+              language: detectCourseLanguage(cleanName, cleanDesc, detail?.languages),
+              description: cleanDesc,
+              tutors: 'Vyoma Sanskrit Scholars',
+              lectures: '',
+              duration: extractDurationHours(detail?.duration, cleanDesc),
+              status: String(statusVal).split(',')[0].trim() || 'Ongoing',
+              image: String(b.img_url || detail?.img_url || firstCourseMeta.img || '').trim(),
+              enrollments: Number(b.enrollments || 0),
+              free: true,
+            };
+          })
+        );
+        for (const item of results) {
+          if (item && item.name) verifiedFree.push(item);
+        }
+      }
+
+      // Sort by popularity (enrollments desc) so the richest courses appear first
+      verifiedFree.sort((a, b) => (b.enrollments || 0) - (a.enrollments || 0));
+
+      cachedFreeCourses = {
+        items: verifiedFree,
+        count: verifiedFree.length,
+        updatedAt: new Date().toISOString(),
+        fetchedMs: Date.now(),
+        source: 'edmingle-live-free',
+      };
+      console.log(
+        `[Edmingle] Live FREE courses synced in ${Date.now() - t0} ms -> ${verifiedFree.length} free courses (paid excluded).`
+      );
+      return cachedFreeCourses;
+    } catch (err) {
+      console.warn('[Edmingle] Free courses sync failed:', err.message);
+      return cachedFreeCourses;
+    } finally {
+      inflightFreeCourses = null;
+    }
+  })();
+
+  return inflightFreeCourses;
+}
+
+function getCachedFreeCourses() {
+  return cachedFreeCourses;
+}
+
 function startEdminglePolling(onUpdated, intervalMs = DEFAULT_REFRESH_MS) {
   // Initial fetch in background (non-blocking startup)
   fetchLiveEdmingleStats().then((stats) => {
     if (stats && typeof onUpdated === 'function') onUpdated(stats);
+    // Warm the live FREE courses catalog right after stats finish
+    fetchLiveFreeCourses().catch(() => {});
   });
 
   if (refreshTimer) clearInterval(refreshTimer);
@@ -206,6 +429,7 @@ function startEdminglePolling(onUpdated, intervalMs = DEFAULT_REFRESH_MS) {
     if (stats && nextKey !== prevKey && typeof onUpdated === 'function') {
       onUpdated(stats);
     }
+    fetchLiveFreeCourses().catch(() => {});
   }, intervalMs);
 
   // Do not keep Node process alive solely for this timer
@@ -215,6 +439,8 @@ function startEdminglePolling(onUpdated, intervalMs = DEFAULT_REFRESH_MS) {
 module.exports = {
   fetchLiveEdmingleStats,
   getCachedEdmingleStats,
+  fetchLiveFreeCourses,
+  getCachedFreeCourses,
   applyEdmingleStatsToContent,
   startEdminglePolling,
 };

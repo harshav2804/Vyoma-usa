@@ -73,20 +73,12 @@ export default function Testimonials() {
 
           <div className="noir-metrics">
             <div>
-              <strong><CountUpNumber target={liveStats.users} suffix="+" /></strong>
-              <span>Registered Learners</span>
-            </div>
-            <div>
-              <strong><CountUpNumber target={liveStats.courses} suffix="+" /></strong>
-              <span>Unique Courses</span>
-            </div>
-            <div>
-              <strong><CountUpNumber target={liveStats.teachers} suffix="+" /></strong>
-              <span>Dedicated Teachers</span>
-            </div>
-            <div>
               <strong><CountUpNumber target={TESTIMONIALS.length} /></strong>
-              <span>Featured Stories</span>
+              <span>Featured Learner Stories</span>
+            </div>
+            <div>
+              <strong>Video Anthology</strong>
+              <span>“Why Sanskrit?” Playlist</span>
             </div>
           </div>
         </div>
@@ -269,40 +261,6 @@ export default function Testimonials() {
               </BlurReveal>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* 5. Royal-Sapphire Closing Invitation */}
-      <section className="noir-closing" aria-label="Begin your Sanskrit journey">
-        <div className="container">
-          <StarBorderCard className="lux-work-star">
-            <div className="noir-closing__card">
-              <FloatingMotes />
-              <div className="noir-closing__copy">
-                <p className="noir-kicker noir-kicker--gold">
-                  <span className="noir-kicker__line" aria-hidden="true" />
-                  <ShinyText>Join the Global Gurukulam</ShinyText>
-                </p>
-                <h2>Experience Vyoma’s courses, apps &amp; community.</h2>
-                <p>
-                  {ORG.legalName} · 501(c)(3) Public Charity · EIN {ORG.ein}
-                </p>
-              </div>
-              <div className="noir-closing__actions">
-                <Magnet>
-                  <a href="/courses" className="noir-gold-btn">
-                    <span>Explore 215+ Courses</span>
-                  </a>
-                </Magnet>
-                <Magnet>
-                  <a href={LINKS.donate} target="_blank" rel="noopener noreferrer" className="noir-outline-btn">
-                    <span>Support Vyoma</span>
-                    <Icon name="external" size={14} />
-                  </a>
-                </Magnet>
-              </div>
-            </div>
-          </StarBorderCard>
         </div>
       </section>
 

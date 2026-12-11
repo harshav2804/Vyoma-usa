@@ -5,7 +5,33 @@ const fs = require('fs');
 const apiRoutes = require('./routes/api');
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
+
+// Enterprise Security Headers — blocks XSS, clickjacking, MIME sniffing, & third-party ad/script injection
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://www.paypal.com https://*.paypal.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "img-src 'self' data: blob: https:",
+      "connect-src 'self' https://vyoma-usa.onrender.com https://www.paypal.com https://api-m.paypal.com https://api-m.sandbox.paypal.com",
+      "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://www.paypal.com",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'none'",
+    ].join('; ')
+  );
+  next();
+});
 
 const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:3000')
   .split(',')

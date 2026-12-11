@@ -58,12 +58,40 @@ export const cmsApi = {
   getContent: () => apiRequest('/content'),
   saveContent: (data) => apiRequest('/content', { method: 'PUT', body: JSON.stringify({ data }) }),
   resetContent: () => apiRequest('/content/reset', { method: 'POST' }),
-  login: (username, password) =>
+  login: (username, password, otp = '') =>
     apiRequest('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, otp }),
     }),
+  requestEmailOtp: (email) =>
+    apiRequest('/auth/email-otp/request', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  verifyEmailOtp: (email, otp) =>
+    apiRequest('/auth/email-otp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, otp }),
+    }),
+  getAllowedEmails: () => apiRequest('/auth/allowed-emails'),
+  updateAllowedEmails: (emails) =>
+    apiRequest('/auth/allowed-emails', {
+      method: 'PUT',
+      body: JSON.stringify({ emails }),
+    }),
+  emailOtpStatus: () => apiRequest('/auth/email-otp/status'),
   me: () => apiRequest('/auth/me'),
+  setup2FA: () => apiRequest('/auth/2fa/setup', { method: 'POST' }),
+  enable2FA: (code) =>
+    apiRequest('/auth/2fa/enable', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
+  disable2FA: (password, code) =>
+    apiRequest('/auth/2fa/disable', {
+      method: 'POST',
+      body: JSON.stringify({ password, code }),
+    }),
   updateCredentials: (username, password) =>
     apiRequest('/auth/credentials', {
       method: 'PUT',
@@ -81,5 +109,72 @@ export const cmsApi = {
     }),
   getSubmissions: () => apiRequest('/submissions'),
   deleteSubmission: (id) => apiRequest(`/submissions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  // PayPal Donations & Official Invoices
+  getDonationConfig: () => apiRequest('/donations/config'),
+  createPayPalOrder: (payload) =>
+    apiRequest('/donations/paypal/create-order', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  capturePayPalOrder: (payload) =>
+    apiRequest('/donations/paypal/capture-order', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getDonations: () => apiRequest('/donations'),
+  syncEdmingleStats: () => apiRequest('/edmingle/stats?refresh=1'),
+  getLiveFreeCourses: () => apiRequest('/edmingle/free-courses'),
+  getReceiptPdfUrl: (receiptNumber) =>
+    `${API_BASE}/donations/${encodeURIComponent(receiptNumber)}/receipt.pdf`,
+  // Visitor Analytics & Spam Blocker
+  trackVisit: (payload) =>
+    fetch(`${API_BASE}/analytics/visit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {}),
+  getAdminAnalytics: () => apiRequest('/admin/analytics'),
+  blockIp: (ip, reason) =>
+    apiRequest('/admin/security/block-ip', {
+      method: 'POST',
+      body: JSON.stringify({ ip, reason }),
+    }),
+  unblockIp: (id) =>
+    apiRequest(`/admin/security/block-ip/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  // Employer Matching Donations & HR Confirmation Pipeline
+  uploadMatchingProof: (file) => {
+    const fd = new FormData();
+    fd.append('proof', file);
+    return apiRequest('/matching-claims/proof', { method: 'POST', body: fd });
+  },
+  submitMatchingClaim: (payload) =>
+    apiRequest('/matching-claims', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getMatchingClaimByToken: (token) =>
+    apiRequest(`/matching-claims/confirm/${encodeURIComponent(token)}`),
+  confirmMatchingClaimByToken: (token, payload) =>
+    apiRequest(`/matching-claims/confirm/${encodeURIComponent(token)}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getAdminMatchingClaims: () => apiRequest('/admin/matching-claims'),
+  updateAdminMatchingClaim: (id, payload) =>
+    apiRequest(`/admin/matching-claims/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  resendMatchingHrEmail: (id) =>
+    apiRequest(`/admin/matching-claims/${encodeURIComponent(id)}/resend-hr`, {
+      method: 'POST',
+    }),
+  deleteAdminMatchingClaim: (id) =>
+    apiRequest(`/admin/matching-claims/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
 };
 
