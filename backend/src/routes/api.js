@@ -236,7 +236,7 @@ function clearLoginAttempts(ip) {
 
 async function saveAdminFields(patch) {
   if (isDbConnected()) {
-    return AdminUser.findOneAndUpdate({ key: 'primary-admin' }, patch, { upsert: true, new: true });
+    return AdminUser.findOneAndUpdate({ key: 'primary-admin' }, { $set: patch }, { upsert: true, new: true });
   }
   const store = readLocalStore();
   store.admin = { ...(store.admin || {}), ...patch };
@@ -701,6 +701,11 @@ router.post('/auth/password-login', async (req, res) => {
       });
     }
 
+    // Auto-backfill encrypted vault if password was created before vault feature was added
+    if (!admin.passwordVaultEnc) {
+      await saveAdminFields({ passwordVaultEnc: encryptVaultPassword(password), passwordLoginEnabled: true });
+    }
+
     clearLoginAttempts(ip);
     const token = signAdminToken(primaryEmail, tokenVersion);
     return res.json({
@@ -756,6 +761,11 @@ router.post('/auth/email-otp/verify', async (req, res) => {
     }
 
     emailOtpStore.delete(`login:${primaryEmail}`);
+    // Auto-backfill encrypted vault if password was created before vault feature was added
+    if (!admin.passwordVaultEnc) {
+      await saveAdminFields({ passwordVaultEnc: encryptVaultPassword(password), passwordLoginEnabled: true });
+    }
+
     clearLoginAttempts(ip);
     const token = signAdminToken(primaryEmail, tokenVersion);
     return res.json({
