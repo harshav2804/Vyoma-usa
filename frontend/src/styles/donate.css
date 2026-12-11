@@ -1397,3 +1397,22 @@
     justify-self: center;
   }
 }
+
+.vy-pp-zip-input {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(7, 86, 166, 0.22);
+  background: #ffffff;
+  color: #0b2540;
+  font-size: 0.94rem;
+  font-family: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.vy-pp-zip-input:focus {
+  outline: none;
+  border-color: #2389d1;
+  box-shadow: 0 0 0 3px rgba(35, 137, 209, 0.15);
+}

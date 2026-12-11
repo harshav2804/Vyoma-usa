@@ -70,6 +70,7 @@ async function createPayPalOrder({
 
   const applicationContext = {
     brand_name: 'Vyoma Sanskrit E-Learning Inc.',
+    locale: 'en-US',
     landing_page: safeLanding,
     shipping_preference: 'NO_SHIPPING',
     user_action: 'PAY_NOW',

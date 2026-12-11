@@ -1,26 +1,642 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from '../common/Icon';
+import Logo from '../common/Logo';
+import { Magnet, ShinyText, SpotlightCard } from '../common/MotionBits';
+import { useSiteContent } from '../../context/SiteContentContext';
 import { cmsApi } from '../../services/cmsApi';
+import '../../styles/checkout-modal.css';
 
 export const PENDING_DONATION_KEY = 'vyoma_usa_pending_paypal_donation_v1';
+const PAYPAL_QR_URL = 'https://www.paypal.com/donate/?hosted_button_id=L2TQMDR49QGXU&source=qr';
+const PAYPAL_QR_IMG = '/assets/images/vyoma-paypal-qr.png';
 
-export default function PayPalDonateBox({ selectedAmount, initialNote = '', fallbackUrl }) {
-  const [config, setConfig] = useState({ loading: true, enabled: false, currency: 'USD', mode: 'live' });
+// Singleton PayPal JS SDK loader (buttons + embedded card-fields)
+let sdkLoaderPromise = null;
+let loadedClientKey = '';
+
+function loadPayPalSdk(clientId, currency = 'USD') {
+  const key = `${clientId}:${currency}`;
+  if (typeof window !== 'undefined' && window.paypal && loadedClientKey === key) {
+    return Promise.resolve(window.paypal);
+  }
+  if (sdkLoaderPromise && loadedClientKey === key) {
+    return sdkLoaderPromise;
+  }
+  loadedClientKey = key;
+  sdkLoaderPromise = new Promise((resolve, reject) => {
+    const existing = document.getElementById('vyoma-paypal-sdk');
+    if (existing) existing.remove();
+    const script = document.createElement('script');
+    script.id = 'vyoma-paypal-sdk';
+    script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(
+      clientId
+    )}&currency=${encodeURIComponent(currency)}&components=buttons,card-fields&intent=capture&disable-funding=paylater,venmo`;
+    script.async = true;
+    script.onload = () => {
+      if (window.paypal) resolve(window.paypal);
+      else reject(new Error('PayPal SDK loaded but window.paypal is unavailable.'));
+    };
+    script.onerror = () => reject(new Error('Could not load PayPal secure checkout SDK.'));
+    document.head.appendChild(script);
+  });
+  return sdkLoaderPromise;
+}
+
+/* -------------------- Razorpay-Style Vyoma Royal Blue Checkout Modal -------------------- */
+function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
+  const [payTab, setPayTab] = useState('card'); // 'card' | 'paypal' | 'zelle' | 'qr'
+  const [sdkReady, setSdkReady] = useState(false);
+  const [cardEligible, setCardEligible] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [copiedZelle, setCopiedZelle] = useState(false);
+  const [postalCode, setPostalCode] = useState('');
+
+  const paypalBtnRef = useRef(null);
+  const cardNameRef = useRef(null);
+  const cardNumberRef = useRef(null);
+  const cardExpiryRef = useRef(null);
+  const cardCvvRef = useRef(null);
+  const cardFieldsRef = useRef(null);
+
+  const donorRef = useRef(donor);
+  donorRef.current = donor;
+  const onSuccessRef = useRef(onSuccess);
+  onSuccessRef.current = onSuccess;
+
+  useEffect(() => {
+    document.body.classList.add('no-scroll');
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.classList.remove('no-scroll');
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose, submitting]);
+
+  // Mount PayPal CardFields + Smart Button inside isolated DOM refs once modal opens
+  useEffect(() => {
+    if (!config.enabled || !config.clientId) return undefined;
+    let cancelled = false;
+    let btnInstance = null;
+    let cfInstance = null;
+
+    // Watchdog: never hang indefinitely if PayPal SDK is slow or blocked by an ad-blocker
+    const sdkTimer = setTimeout(() => {
+      if (!cancelled) {
+        setSdkReady(true);
+      }
+    }, 10000);
+
+    loadPayPalSdk(config.clientId, config.currency)
+      .then((paypal) => {
+        if (cancelled) return;
+        clearTimeout(sdkTimer);
+        setSdkReady(true);
+
+        const sharedCreateOrder = async () => {
+          const d = donorRef.current;
+          setError('');
+          const origin = window.location.origin;
+          const res = await cmsApi.createPayPalOrder({
+            amount: d.amount,
+            currency: config.currency || 'USD',
+            donorName: d.donorName,
+            note: d.note,
+            returnUrl: `${origin}/donate?paypal_return=1`,
+            cancelUrl: `${origin}/donate?paypal_cancel=1`,
+            landingPage: 'LOGIN',
+          });
+          if (!res?.orderId) throw new Error('Could not create secure payment order.');
+          return res.orderId;
+        };
+
+        const sharedOnApprove = async (data) => {
+          const d = donorRef.current;
+          setSubmitting(true);
+          setError('');
+          try {
+            const res = await cmsApi.capturePayPalOrder({
+              orderId: data.orderID,
+              donorName: d.donorName,
+              donorEmail: d.donorEmail,
+              note: d.note,
+              amount: d.amount,
+            });
+            if (res?.donation && typeof onSuccessRef.current === 'function') {
+              onSuccessRef.current(res.donation);
+            } else {
+              setSubmitting(false);
+            }
+          } catch (err) {
+            setError(err?.message || 'Payment capture failed. Please try again.');
+            setSubmitting(false);
+          }
+        };
+
+        // 1. Mount PayPal Smart Popup Button
+        if (paypal.Buttons && paypalBtnRef.current) {
+          paypalBtnRef.current.innerHTML = '';
+          btnInstance = paypal.Buttons({
+            fundingSource: paypal.FUNDING?.PAYPAL,
+            style: {
+              layout: 'vertical',
+              color: 'blue',
+              shape: 'pill',
+              label: 'donate',
+              height: 46,
+            },
+            createOrder: sharedCreateOrder,
+            onApprove: sharedOnApprove,
+            onCancel: () => setSubmitting(false),
+            onError: (err) => {
+              setSubmitting(false);
+              if (err?.message) setError(err.message);
+            },
+          });
+          btnInstance.render(paypalBtnRef.current).catch(() => {});
+        }
+
+        // 2. Mount Embedded Debit / Credit Card Fields (ZERO PayPal login required!)
+        if (paypal.CardFields && cardNumberRef.current && cardExpiryRef.current && cardCvvRef.current) {
+          cfInstance = paypal.CardFields({
+            createOrder: sharedCreateOrder,
+            onApprove: sharedOnApprove,
+            onError: (err) => {
+              setSubmitting(false);
+              setError(err?.message || 'Card could not be authorized. Please check your card details.');
+            },
+            style: {
+              input: {
+                'font-size': '15px',
+                'font-family': 'Georgia, serif',
+                color: '#0b2540',
+                padding: '10px 12px',
+              },
+              ':focus': {
+                color: '#0756A6',
+              },
+              '.invalid': {
+                color: '#b91c1c',
+              },
+            },
+          });
+
+          if (cfInstance.isEligible()) {
+            setCardEligible(true);
+            cardFieldsRef.current = cfInstance;
+
+            if (cardNameRef.current) {
+              cardNameRef.current.innerHTML = '';
+              cfInstance.NameField({ placeholder: 'Name on card' }).render(cardNameRef.current).catch(() => {});
+            }
+            cardNumberRef.current.innerHTML = '';
+            cfInstance.NumberField({ placeholder: '1234 5678 9012 3456' }).render(cardNumberRef.current).catch(() => {});
+
+            cardExpiryRef.current.innerHTML = '';
+            cfInstance.ExpiryField({ placeholder: 'MM / YY' }).render(cardExpiryRef.current).catch(() => {});
+
+            cardCvvRef.current.innerHTML = '';
+            cfInstance.CVVField({ placeholder: 'CVV' }).render(cardCvvRef.current).catch(() => {});
+          } else {
+            setCardEligible(false);
+          }
+        }
+      })
+      .catch((err) => {
+        clearTimeout(sdkTimer);
+        if (!cancelled) {
+          setSdkReady(true);
+          setError(err?.message || 'Could not initialize secure checkout.');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(sdkTimer);
+      cardFieldsRef.current = null;
+      try {
+        if (btnInstance && typeof btnInstance.close === 'function') btnInstance.close().catch(() => {});
+      } catch {
+        // ignore
+      }
+      try {
+        if (cfInstance && typeof cfInstance.close === 'function') cfInstance.close().catch(() => {});
+      } catch {
+        // ignore
+      }
+    };
+  }, [config.enabled, config.clientId, config.currency]);
+
+  const handleCardSubmit = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
+    const cf = cardFieldsRef.current;
+    if (!cf) {
+      setError('Secure card fields are not ready. Try the PayPal Account tab or refresh the page.');
+      return;
+    }
+
+    setError('');
+    try {
+      if (typeof cf.getState === 'function') {
+        const state = await cf.getState();
+        if (!state?.isFormValid) {
+          setError('Please enter a valid Card Number, Expiry (MM/YY), and CVV before paying.');
+          return;
+        }
+      }
+    } catch {
+      // proceed to submit if getState unavailable
+    }
+
+    setSubmitting(true);
+    const submitGuard = setTimeout(() => {
+      setSubmitting(false);
+    }, 18000);
+
+    try {
+      const cleanZip = postalCode.trim();
+      await cf.submit(
+        cleanZip
+          ? {
+              billingAddress: {
+                countryCode: 'US',
+                postalCode: cleanZip,
+              },
+            }
+          : undefined
+      );
+    } catch (err) {
+      clearTimeout(submitGuard);
+      setSubmitting(false);
+      setError(err?.message || 'Please check your card number, expiry date, CVV, and ZIP code.');
+    }
+  };
+
+  const handleHostedCardFallback = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      const origin = window.location.origin;
+      const res = await cmsApi.createPayPalOrder({
+        amount: donor.amount,
+        currency: config.currency || 'USD',
+        donorName: donor.donorName,
+        note: donor.note,
+        returnUrl: `${origin}/donate?paypal_return=1`,
+        cancelUrl: `${origin}/donate?paypal_cancel=1`,
+        landingPage: 'BILLING',
+      });
+      if (!res?.approveUrl) throw new Error('Could not open card checkout.');
+      try {
+        window.sessionStorage.setItem(
+          PENDING_DONATION_KEY,
+          JSON.stringify({
+            orderId: res.orderId,
+            donorName: donor.donorName,
+            donorEmail: donor.donorEmail,
+            note: donor.note,
+            amount: donor.amount,
+            currency: config.currency || 'USD',
+          })
+        );
+      } catch {
+        // ignore
+      }
+      window.location.href = res.approveUrl;
+    } catch (err) {
+      setError(err?.message || 'Unable to start card checkout.');
+      setSubmitting(false);
+    }
+  };
+
+  const formattedAmt = `$${Number(donor.amount || 0).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+  const qrHref = `${PAYPAL_QR_URL}&amount=${encodeURIComponent(donor.amount)}&currency_code=USD`;
+
+  const OPTIONS = [
+    { id: 'card', icon: 'shield', title: 'Debit / Credit Card', sub: 'No PayPal login · Visa, MC, Amex' },
+    { id: 'paypal', icon: 'heart', title: 'PayPal Account', sub: 'Quick PayPal balance popup' },
+    { id: 'zelle', icon: 'phone', title: 'Zelle Transfer', sub: 'Zero Fee · 100% to Mission' },
+    { id: 'qr', icon: 'globe', title: 'Monthly / Yearly QR', sub: 'Scan for recurring giving' },
+  ];
+
+  return (
+    <div
+      className="vy-ck-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="vy-ck-title"
+      onClick={() => !submitting && onClose()}
+    >
+      <div className="vy-ck-modal" onClick={(e) => e.stopPropagation()}>
+        {/* Left Royal Vyoma Blue Summary Column with React Bits–style Aurora, Orbiting Beam & Glass Seal */}
+        <aside className="vy-ck-left">
+          <div className="vy-ck-orbs" aria-hidden="true">
+            <span className="vy-ck-orb vy-ck-orb--1" />
+            <span className="vy-ck-orb vy-ck-orb--2" />
+          </div>
+          <span className="vy-ck-sa-wm" lang="sa" aria-hidden="true">
+            विद्या दानम्
+          </span>
+
+          <div className="vy-ck-brand">
+            <div className="vy-ck-brand__logo">
+              <Logo width={104} transparent />
+            </div>
+            <div>
+              <strong id="vy-ck-title">Vyoma USA</strong>
+              <span>501(c)(3) Verified · EIN {org.ein}</span>
+            </div>
+          </div>
+
+          <div className="vy-ck-summary-beam">
+            <div className="vy-ck-summary-beam__ring" aria-hidden="true" />
+            <div className="vy-ck-summary-card">
+              <small>Donation Summary</small>
+              <strong>
+                <ShinyText>{formattedAmt}</ShinyText>
+              </strong>
+              <span>{config.currency || 'USD'} · 100% Tax-Deductible</span>
+            </div>
+          </div>
+
+          <div className="vy-ck-donor-pill">
+            <Icon name="users" size={14} />
+            <div>
+              <strong>{donor.donorName}</strong>
+              <span>{donor.donorEmail}</span>
+            </div>
+          </div>
+
+          <div className="vy-ck-holo-card" aria-hidden="true">
+            <div className="vy-ck-holo-card__top">
+              <span>VYOMA SEVA PASS</span>
+              <i>501(c)(3)</i>
+            </div>
+            <p lang="sa">संस्कृतम् · संस्कृतिः · संस्कारः</p>
+            <div className="vy-ck-holo-card__foot">
+              <span>Instant IRS PDF Receipt</span>
+              <strong>{formattedAmt}</strong>
+            </div>
+          </div>
+
+          {config.mode === 'sandbox' && (
+            <div className="vy-ck-test-badge">Sandbox Test Mode Active</div>
+          )}
+
+          <div className="vy-ck-left__foot">
+            <Icon name="shield" size={14} />
+            <span>Secured by PayPal · 256-bit PCI Encrypted</span>
+          </div>
+        </aside>
+
+        {/* Right Workspace: Payment Options List + Active Panel */}
+        <div className="vy-ck-right">
+          <div className="vy-ck-topbar">
+            <div className="vy-ck-topbar__title">
+              <span className="vy-ck-live-dot" aria-hidden="true" />
+              <strong>Payment Options</strong>
+            </div>
+            <button
+              type="button"
+              className="vy-ck-close"
+              onClick={() => !submitting && onClose()}
+              disabled={submitting}
+              aria-label="Close checkout"
+            >
+              ×
+            </button>
+          </div>
+
+          <div className="vy-ck-body">
+            {/* Center Payment Method List with React Bits SpotlightCard */}
+            <nav className="vy-ck-nav" role="tablist" aria-label="Payment methods">
+              {OPTIONS.map((opt) => (
+                <SpotlightCard
+                  as="button"
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={payTab === opt.id}
+                  className={`vy-ck-opt${payTab === opt.id ? ' is-active' : ''}`}
+                  onClick={() => {
+                    if (submitting) return;
+                    setPayTab(opt.id);
+                    setError('');
+                  }}
+                >
+                  <span className="vy-ck-opt__icon" aria-hidden="true">
+                    <Icon name={opt.icon} size={15} />
+                  </span>
+                  <div className="vy-ck-opt__copy">
+                    <strong>{opt.title}</strong>
+                    <span>{opt.sub}</span>
+                  </div>
+                </SpotlightCard>
+              ))}
+            </nav>
+
+            {/* Active Payment Content Panel */}
+            <div className="vy-ck-pane">
+              {error && (
+                <div className="vy-pp-error" role="alert" style={{ marginBottom: '0.75rem' }}>
+                  {error}
+                </div>
+              )}
+
+              {/* 1. Debit / Credit Card (In-Site, No PayPal Login) */}
+              <form
+                onSubmit={handleCardSubmit}
+                className="vy-pp-card-panel"
+                style={{ display: payTab === 'card' ? 'grid' : 'none' }}
+                noValidate
+              >
+                <div className="vy-ck-pane__head">
+                  <strong>Pay with Debit or Credit Card</strong>
+                  <span>No PayPal account or login required · Instant 501(c)(3) PDF Receipt</span>
+                </div>
+
+                <div style={{ display: cardEligible || !sdkReady ? 'grid' : 'none', gap: '0.65rem' }}>
+                  <div className="vy-pp-card-field">
+                    <span>Cardholder Name</span>
+                    <div ref={cardNameRef} className="vy-pp-card-slot" />
+                  </div>
+                  <div className="vy-pp-card-field">
+                    <span>Card Number *</span>
+                    <div ref={cardNumberRef} className="vy-pp-card-slot" />
+                  </div>
+                  <div className="vy-pp-card-row2">
+                    <div className="vy-pp-card-field">
+                      <span>Expiry (MM/YY) *</span>
+                      <div ref={cardExpiryRef} className="vy-pp-card-slot" />
+                    </div>
+                    <div className="vy-pp-card-field">
+                      <span>CVV *</span>
+                      <div ref={cardCvvRef} className="vy-pp-card-slot" />
+                    </div>
+                  </div>
+                  <div className="vy-pp-card-field">
+                    <span>Billing ZIP / Postal Code</span>
+                    <input
+                      type="text"
+                      className="vy-pp-zip-input"
+                      placeholder="e.g., 48220"
+                      value={postalCode}
+                      onChange={(e) => setPostalCode(e.target.value)}
+                      autoComplete="postal-code"
+                    />
+                  </div>
+
+                  {config.mode === 'sandbox' && (
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: '0.75rem',
+                        color: '#4a6b8a',
+                        background: '#f4f9fe',
+                        padding: '0.45rem 0.65rem',
+                        borderRadius: 8,
+                        border: '1px solid rgba(7,86,166,0.12)',
+                      }}
+                    >
+                      <strong>Sandbox Mode:</strong> Real cards are rejected by PayPal Sandbox. Use a PayPal Sandbox test
+                      card from <strong>developer.paypal.com → Testing Tools → Credit Card Generator</strong> (any future
+                      expiry + 3-digit CVV).
+                    </p>
+                  )}
+
+                  <Magnet>
+                    <button type="submit" className="dn-cta-btn vy-ck-pay-btn" disabled={submitting || !sdkReady}>
+                      <Icon name="shield" size={16} />
+                      <span>
+                        {submitting
+                          ? 'Processing Secure Payment…'
+                          : !sdkReady
+                            ? 'Loading Encrypted Card Form…'
+                            : `Pay ${formattedAmt} Now`}
+                      </span>
+                    </button>
+                  </Magnet>
+                </div>
+
+                {sdkReady && !cardEligible && (
+                  <div className="vy-ck-fallback-box">
+                    <p>
+                      Click below to enter your Visa, Mastercard, Amex, or Discover card on PayPal’s guest card form
+                      (no PayPal account needed).
+                    </p>
+                    <button
+                      type="button"
+                      className="dn-cta-btn dn-cta-btn--card"
+                      disabled={submitting}
+                      onClick={handleHostedCardFallback}
+                    >
+                      <Icon name="shield" size={16} />
+                      <span>{submitting ? 'Opening Card Checkout…' : `Pay ${formattedAmt} with Card`}</span>
+                    </button>
+                  </div>
+                )}
+              </form>
+
+              {/* 2. PayPal Account (Centered Popup) */}
+              <div style={{ display: payTab === 'paypal' ? 'block' : 'none' }}>
+                <div className="vy-ck-pane__head">
+                  <strong>Pay with PayPal Account</strong>
+                  <span>Opens a secure centered PayPal popup without leaving Vyoma USA.</span>
+                </div>
+                <div ref={paypalBtnRef} className="vy-pp-smart-slot" />
+                {!sdkReady && <div className="vy-pp-busy">Loading PayPal secure button…</div>}
+              </div>
+
+              {/* 3. Zelle Zero-Fee */}
+              {payTab === 'zelle' && (
+                <div className="vy-ck-info-pane">
+                  <div className="vy-ck-pane__head">
+                    <strong>Zero-Fee Bank Transfer with Zelle®</strong>
+                    <span>100% of your {formattedAmt} gift goes directly to Sanskrit education.</span>
+                  </div>
+                  <div className="vy-ck-zelle-box">
+                    <small>Zelle Phone Number</small>
+                    <strong>{org.zelle}</strong>
+                    <span>Recipient: {org.legalName}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="dn-cta-btn"
+                    onClick={() => {
+                      if (navigator.clipboard) navigator.clipboard.writeText(org.zelle).catch(() => {});
+                      setCopiedZelle(true);
+                      setTimeout(() => setCopiedZelle(false), 2400);
+                    }}
+                  >
+                    <Icon name={copiedZelle ? 'check' : 'copy'} size={15} />
+                    <span>{copiedZelle ? 'Zelle Number Copied!' : `Copy ${org.zelle}`}</span>
+                  </button>
+                  <p className="dn-fine">Include your email ({donor.donorEmail}) in the Zelle memo for your 501(c)(3) receipt.</p>
+                </div>
+              )}
+
+              {/* 4. Monthly / Yearly QR */}
+              {payTab === 'qr' && (
+                <div className="vy-ck-info-pane" style={{ textAlign: 'center' }}>
+                  <div className="vy-ck-pane__head" style={{ textAlign: 'left' }}>
+                    <strong>Scan QR for Monthly or Yearly Giving</strong>
+                    <span>Set up automatic recurring support with your phone camera.</span>
+                  </div>
+                  <div className="vy-ck-qr-wrap">
+                    <img src={PAYPAL_QR_IMG} alt="Vyoma USA Monthly & Yearly PayPal QR" width={168} height={168} />
+                  </div>
+                  <a href={qrHref} target="_blank" rel="noopener noreferrer" className="dn-cta-btn">
+                    <span>Open Monthly / Yearly Donate ({formattedAmt})</span>
+                    <Icon name="external" size={15} />
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="vy-ck-footer-note">
+            Card details are tokenized directly by PayPal (PCI-DSS Level 1). Vyoma USA never sees or stores your card number.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------- Main Donate Console Entry Form -------------------- */
+export default function PayPalDonateBox({ selectedAmount, initialNote = '', fallbackUrl, onSuccess }) {
+  const { content } = useSiteContent();
+  const ORG = content.org;
+
+  const [config, setConfig] = useState({
+    loading: true,
+    enabled: false,
+    clientId: '',
+    currency: 'USD',
+    mode: 'live',
+  });
   const [amount, setAmount] = useState(() => String(selectedAmount || 100));
   const [donorName, setDonorName] = useState('');
   const [donorEmail, setDonorEmail] = useState('');
   const [note, setNote] = useState(() => initialNote || '');
   const [error, setError] = useState('');
-  const [busyMode, setBusyMode] = useState(''); // '' | 'LOGIN' | 'BILLING'
+  const [modalOpen, setModalOpen] = useState(false);
 
-  // Sync preset pill selection into amount input
   useEffect(() => {
     if (selectedAmount) {
       setAmount(String(selectedAmount));
     }
   }, [selectedAmount]);
 
-  // Fetch public PayPal config from backend
   useEffect(() => {
     let active = true;
     cmsApi
@@ -29,20 +645,22 @@ export default function PayPalDonateBox({ selectedAmount, initialNote = '', fall
         if (!active) return;
         setConfig({
           loading: false,
-          enabled: Boolean(res.enabled),
+          enabled: Boolean(res.enabled && res.clientId),
+          clientId: res.clientId || '',
           currency: res.currency || 'USD',
           mode: res.mode || 'live',
         });
       })
       .catch(() => {
-        if (active) setConfig({ loading: false, enabled: false, currency: 'USD', mode: 'live' });
+        if (active) setConfig({ loading: false, enabled: false, clientId: '', currency: 'USD', mode: 'live' });
       });
     return () => {
       active = false;
     };
   }, []);
 
-  const startCheckout = async (landingPage) => {
+  const handleOpenCheckout = (e) => {
+    e.preventDefault();
     const num = Number(amount);
     if (!Number.isFinite(num) || num < 1 || num > 100000) {
       setError('Please enter a valid donation amount ($1 – $100,000).');
@@ -56,57 +674,10 @@ export default function PayPalDonateBox({ selectedAmount, initialNote = '', fall
       setError('Please enter a valid email address to receive your PDF tax receipt.');
       return;
     }
-
-    setBusyMode(landingPage);
     setError('');
-    try {
-      const origin = window.location.origin;
-      const returnUrl = `${origin}/donate?paypal_return=1`;
-      const cancelUrl = `${origin}/donate?paypal_cancel=1`;
-
-      const res = await cmsApi.createPayPalOrder({
-        amount: num,
-        currency: config.currency,
-        donorName: donorName.trim(),
-        note: note.trim(),
-        returnUrl,
-        cancelUrl,
-        landingPage,
-      });
-
-      if (!res?.approveUrl) {
-        throw new Error('PayPal checkout link could not be generated. Please try again.');
-      }
-
-      try {
-        window.sessionStorage.setItem(
-          PENDING_DONATION_KEY,
-          JSON.stringify({
-            orderId: res.orderId,
-            donorName: donorName.trim(),
-            donorEmail: donorEmail.trim(),
-            note: note.trim(),
-            amount: num,
-            currency: config.currency,
-          })
-        );
-      } catch {
-        // ignore storage errors
-      }
-
-      window.location.href = res.approveUrl;
-    } catch (err) {
-      setError(err?.message || 'Unable to start PayPal checkout. Please try again.');
-      setBusyMode('');
-    }
+    setModalOpen(true);
   };
 
-  const handleCheckout = (e) => {
-    e.preventDefault();
-    startCheckout('LOGIN');
-  };
-
-  // Fallback to hosted PayPal link if REST API keys aren't configured
   if (!config.loading && !config.enabled) {
     const safeAmt = Number(amount) > 0 ? Number(amount) : 100;
     const sep = String(fallbackUrl || '').includes('?') ? '&' : '?';
@@ -115,18 +686,11 @@ export default function PayPalDonateBox({ selectedAmount, initialNote = '', fall
       : fallbackUrl;
     return (
       <>
-        <a
-          href={prefilledFallback}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="dn-cta-btn"
-        >
+        <a href={prefilledFallback} target="_blank" rel="noopener noreferrer" className="dn-cta-btn">
           <span>Donate ${safeAmt.toLocaleString('en-US')} via PayPal</span>
           <Icon name="external" size={15} />
         </a>
-        <p className="dn-fine">
-          Accepts PayPal, Debit &amp; Credit Cards on PayPal’s secure checkout.
-        </p>
+        <p className="dn-fine">Accepts PayPal, Debit &amp; Credit Cards on PayPal’s secure checkout.</p>
       </>
     );
   }
@@ -134,102 +698,103 @@ export default function PayPalDonateBox({ selectedAmount, initialNote = '', fall
   const displayAmt = Number(amount) > 0 ? `$${Number(amount).toLocaleString('en-US')}` : '';
 
   return (
-    <form className="vy-pp-box" onSubmit={handleCheckout} noValidate>
-      {config.mode === 'sandbox' && config.enabled && (
-        <div className="vy-pp-sandbox-pill">PayPal Sandbox Test Mode Active</div>
-      )}
+    <>
+      <form className="vy-pp-box" onSubmit={handleOpenCheckout} noValidate>
+        {config.mode === 'sandbox' && config.enabled && (
+          <div className="vy-pp-sandbox-pill">PayPal Sandbox Test Mode Active · In-Site Checkout</div>
+        )}
 
-      <div className="vy-pp-grid">
-        <label className="vy-pp-field vy-pp-field--amt">
-          <span>Amount ({config.currency}) *</span>
-          <div className="vy-pp-amt-wrap">
-            <i>$</i>
+        <div className="vy-pp-grid">
+          <label className="vy-pp-field vy-pp-field--amt">
+            <span>Amount ({config.currency}) *</span>
+            <div className="vy-pp-amt-wrap">
+              <i>$</i>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="100"
+                required
+              />
+            </div>
+          </label>
+
+          <label className="vy-pp-field">
+            <span>Full Name (for Tax Receipt) *</span>
             <input
-              type="number"
-              min="1"
-              step="1"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="100"
+              type="text"
+              autoComplete="name"
+              value={donorName}
+              onChange={(e) => setDonorName(e.target.value)}
+              placeholder="Your full name"
               required
             />
-          </div>
-        </label>
+          </label>
 
-        <label className="vy-pp-field">
-          <span>Full Name (for Tax Receipt) *</span>
-          <input
-            type="text"
-            autoComplete="name"
-            value={donorName}
-            onChange={(e) => setDonorName(e.target.value)}
-            placeholder="Your full name"
-            required
-          />
-        </label>
+          <label className="vy-pp-field vy-pp-field--full">
+            <span>Email Address (PDF Receipt Sent Here) *</span>
+            <input
+              type="email"
+              autoComplete="email"
+              value={donorEmail}
+              onChange={(e) => setDonorEmail(e.target.value)}
+              placeholder="you@example.com"
+              required
+            />
+          </label>
 
-        <label className="vy-pp-field vy-pp-field--full">
-          <span>Email Address (PDF Receipt Sent Here) *</span>
-          <input
-            type="email"
-            autoComplete="email"
-            value={donorEmail}
-            onChange={(e) => setDonorEmail(e.target.value)}
-            placeholder="you@example.com"
-            required
-          />
-        </label>
-
-        <label className="vy-pp-field vy-pp-field--full">
-          <span>Dedication / Note (Optional)</span>
-          <input
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="In honor of / Sanskrit youth camps…"
-          />
-        </label>
-      </div>
-
-      {error && (
-        <div className="vy-pp-error" role="alert">
-          {error}
+          <label className="vy-pp-field vy-pp-field--full">
+            <span>Dedication / Note (Optional)</span>
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="In honor of / Sanskrit youth camps…"
+            />
+          </label>
         </div>
-      )}
 
-      <div style={{ display: 'grid', gap: '0.55rem' }}>
-        <button
-          type="submit"
-          className="dn-cta-btn"
-          disabled={Boolean(busyMode) || config.loading}
-        >
-          <Icon name="heart" size={16} />
-          <span>
-            {busyMode === 'LOGIN'
-              ? 'Opening PayPal…'
-              : `Donate ${displayAmt} with PayPal`}
-          </span>
-        </button>
+        {error && (
+          <div className="vy-pp-error" role="alert">
+            {error}
+          </div>
+        )}
 
-        <button
-          type="button"
-          className="dn-cta-btn dn-cta-btn--card"
-          disabled={Boolean(busyMode) || config.loading}
-          onClick={() => startCheckout('BILLING')}
-        >
+        <button type="submit" className="dn-cta-btn" disabled={config.loading}>
           <Icon name="shield" size={16} />
-          <span>
-            {busyMode === 'BILLING'
-              ? 'Opening Card Checkout…'
-              : `Debit / Credit Card (${displayAmt || 'Card'})`}
-          </span>
+          <span>{config.loading ? 'Loading Secure Checkout…' : `Proceed to Donate ${displayAmt}`}</span>
+          <Icon name="arrow" size={15} />
         </button>
-      </div>
 
-      <p className="dn-fine">
-        Choose <strong>PayPal</strong> to sign in with your PayPal account, or <strong>Debit / Credit Card</strong> for Visa, Mastercard, Amex &amp; Discover (no PayPal account needed). You’ll return here automatically for your instant 501(c)(3) PDF receipt.
-      </p>
-    </form>
+        <p className="dn-fine">
+          Pay directly inside Vyoma USA with <strong>Debit / Credit Card (no PayPal login needed)</strong>, PayPal,
+          Zero-Fee Zelle, or Monthly/Yearly QR. Instant 501(c)(3) PDF tax receipt emailed automatically.
+        </p>
+      </form>
+
+      {modalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <VyomaCheckoutModal
+            config={config}
+            org={ORG}
+            donor={{
+              amount: Number(amount),
+              donorName: donorName.trim(),
+              donorEmail: donorEmail.trim(),
+              note: note.trim(),
+            }}
+            onClose={() => setModalOpen(false)}
+            onSuccess={(donation) => {
+              setModalOpen(false);
+              if (typeof onSuccess === 'function') onSuccess(donation);
+            }}
+          />,
+          document.body
+        )}
+    </>
   );
 }
