@@ -16,10 +16,12 @@ const ORG_INFO = {
 };
 
 const LOGO_CANDIDATES = [
+  path.join(__dirname, '..', 'assets', 'vyoma-logo-transparent.png'),
+  path.join(__dirname, '..', '..', '..', 'frontend', 'public', 'assets', 'images', 'vyoma-logo-640-transparent.png'),
+  path.join(__dirname, '..', '..', '..', 'frontend', 'public', 'assets', 'images', 'vyoma-logo-320-transparent.png'),
   path.join(__dirname, '..', '..', '..', 'frontend', 'public', 'assets', 'images', 'vyoma-logo-640.png'),
-  path.join(__dirname, '..', '..', '..', 'frontend', 'public', 'assets', 'images', 'vyoma-logo-320.png'),
+  path.join(__dirname, '..', '..', '..', 'frontend', 'build', 'assets', 'images', 'vyoma-logo-640-transparent.png'),
   path.join(__dirname, '..', '..', '..', 'frontend', 'build', 'assets', 'images', 'vyoma-logo-640.png'),
-  path.join(__dirname, '..', '..', '..', 'frontend', 'build', 'assets', 'images', 'vyoma-logo-320.png'),
 ];
 
 const SIGNATURE_CANDIDATES = [
@@ -158,17 +160,30 @@ function generateDonationReceiptPdf(donation) {
       doc.restore();
       doc.fillOpacity(1);
 
-      // Embedded Vyoma Official Logo inside crisp white pill badge
+      // Embedded Vyoma Official Logo in Die-Cut White Sticker Format
       const logoPath = resolveLogoPath();
-      doc.roundedRect(44, 46, 126, 68, 10).fill('#FFFFFF');
+      // Soft elevation shadow behind sticker
+      doc.save();
+      doc.roundedRect(44, 46, 128, 76, 38).fillOpacity(0.28).fill('#032B57');
+      doc.restore();
+      doc.fillOpacity(1);
+
+      // Crisp white die-cut sticker body + double sky-blue inner ring
+      doc.roundedRect(42, 43, 128, 76, 38).fillAndStroke('#FFFFFF', '#DCEEFB');
+      doc
+        .roundedRect(45.5, 46.5, 121, 69, 34.5)
+        .lineWidth(0.9)
+        .strokeColor(SKY)
+        .stroke();
+
       if (logoPath) {
         try {
-          doc.image(logoPath, 50, 51, { fit: [114, 58], align: 'center', valign: 'center' });
+          doc.image(logoPath, 54, 51, { fit: [104, 60], align: 'center', valign: 'center' });
         } catch {
-          doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(18).text('VYOMA', 54, 70);
+          doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(18).text('VYOMA', 68, 72);
         }
       } else {
-        doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(18).text('VYOMA USA', 54, 70);
+        doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(18).text('VYOMA USA', 56, 72);
       }
 
       // Organization Title & 501(c)(3) Credentials
@@ -371,6 +386,29 @@ function generateDonationReceiptPdf(donation) {
         .text(`EIN: ${ORG_INFO.ein}`, 48, footY + 20, { lineBreak: false })
         .text(`${ORG_INFO.phone}  |  ${ORG_INFO.email}`, 48, footY + 33, { lineBreak: false })
         .text(ORG_INFO.website, 48, footY + 46, { lineBreak: false });
+
+      // Center-Right Official Circular 501(c)(3) Seal Sticker beside Signature
+      const sealCx = W - 266;
+      const sealCy = footY + 38;
+      doc.save();
+      doc.circle(sealCx, sealCy, 29).fillOpacity(0.08).fill(ROYAL);
+      doc.fillOpacity(1);
+      doc.circle(sealCx, sealCy, 29).lineWidth(1.2).strokeOpacity(0.55).strokeColor(NAVY).stroke();
+      doc.circle(sealCx, sealCy, 25).lineWidth(0.6).dash(2, { space: 2 }).strokeOpacity(0.5).strokeColor(ROYAL).stroke().undash();
+      doc.strokeOpacity(1);
+      doc
+        .fillColor(NAVY)
+        .fillOpacity(0.72)
+        .font('Helvetica-Bold')
+        .fontSize(6.4)
+        .text('VYOMA USA', sealCx - 24, sealCy - 14, { width: 48, align: 'center', lineBreak: false })
+        .fontSize(7.6)
+        .text('501(c)(3)', sealCx - 24, sealCy - 4, { width: 48, align: 'center', lineBreak: false })
+        .font('Helvetica')
+        .fontSize(5.6)
+        .text('VERIFIED', sealCx - 24, sealCy + 7, { width: 48, align: 'center', lineBreak: false });
+      doc.restore();
+      doc.fillOpacity(1);
 
       // Right: Authorized Signatory with Mahesh Nagesh's Official Signature
       doc
