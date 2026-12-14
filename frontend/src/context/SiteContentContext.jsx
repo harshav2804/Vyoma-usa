@@ -213,7 +213,7 @@ export const DEFAULT_PORTALS = [
     description:
       'Live and pre-recorded Sanskrit courses in stotras, grammar (vyakarana), Vedanta, and yoga—accessible to learners of every age and background.',
     secondaryHref: '/courses',
-    secondaryLabel: 'Browse 215+ Courses',
+    secondaryLabel: 'Browse 500+ Courses',
     featured: true,
     tone: 'sapphire',
   },
@@ -844,9 +844,28 @@ export function SiteContentProvider({ children }) {
     };
   }, [content.stats, content.edmingleStats]);
 
+  const hydratedContent = useMemo(() => {
+    if (!Array.isArray(content.platforms) || !liveStats?.coursesText) return content;
+    let changed = false;
+    const platforms = content.platforms.map((p) => {
+      if (
+        p &&
+        (p.secondaryHref === '/courses' || /215\s*\+?/i.test(String(p.secondaryLabel || '')))
+      ) {
+        const nextLabel = `Browse ${liveStats.coursesText} Courses`;
+        if (p.secondaryLabel !== nextLabel) {
+          changed = true;
+          return { ...p, secondaryLabel: nextLabel };
+        }
+      }
+      return p;
+    });
+    return changed ? { ...content, platforms } : content;
+  }, [content, liveStats.coursesText]);
+
   const contextValue = useMemo(
     () => ({
-      content,
+      content: hydratedContent,
       liveStats,
       updateSection,
       replaceAllContent,
@@ -867,7 +886,7 @@ export function SiteContentProvider({ children }) {
       updateCredentials,
     }),
     [
-      content,
+      hydratedContent,
       liveStats,
       updateSection,
       replaceAllContent,
