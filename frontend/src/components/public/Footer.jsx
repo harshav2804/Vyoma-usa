@@ -118,7 +118,6 @@ export default function Footer() {
               Privacy Policy
             </a>
             <a href="/about#governance">501(c)(3) Governance</a>
-            <a href="/admin">Admin</a>
           </div>
           <a href="/" className="lux-footer__sig">
             Saṃskṛta <span>·</span> Saṃskṛti <span>·</span> Saṃskāra
