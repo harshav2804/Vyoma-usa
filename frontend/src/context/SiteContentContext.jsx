@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { cmsApi, getAuthToken, setAuthToken } from '../services/cmsApi';
+import { cmsApi, getAuthToken, setAuthToken, setVaultToken } from '../services/cmsApi';
 import {
   FOUNDING_MEMBERS,
   IMAGES,
@@ -669,6 +669,7 @@ export function SiteContentProvider({ children }) {
       const res = await cmsApi.verifyEmailOtp(email, otp);
       if (res.ok && res.token) {
         setAuthToken(res.token);
+        if (res.vaultToken) setVaultToken(res.vaultToken);
         setIsAuthenticated(true);
         setCreds((c) => ({ ...c, username: res.username || email.trim().toLowerCase() }));
         try {
@@ -689,6 +690,7 @@ export function SiteContentProvider({ children }) {
       const res = await cmsApi.loginWithPassword(email, password);
       if (res.ok && res.token) {
         setAuthToken(res.token);
+        if (res.vaultToken) setVaultToken(res.vaultToken);
         setIsAuthenticated(true);
         setCreds((c) => ({ ...c, username: res.username || email.trim().toLowerCase() }));
         try {

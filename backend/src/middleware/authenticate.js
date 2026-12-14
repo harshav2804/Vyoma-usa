@@ -1,5 +1,8 @@
 const jwt = require('jsonwebtoken');
 
+// TEMPORARY TESTING FLAG — flip to false in one single edit before final production launch
+const TEMP_TESTING_ADMIN_MODE = true;
+
 let currentTokenVersion = 1;
 
 function getJwtSecret() {
@@ -35,6 +38,10 @@ function signVaultToken(username, tokenVersion = currentTokenVersion) {
 
 function requireVaultAccess(req, res, next) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  if (TEMP_TESTING_ADMIN_MODE && req.admin && req.admin.role === 'admin') {
+    req.vault = req.admin;
+    return next();
+  }
   const vaultToken = String(req.headers['x-vault-token'] || '').trim();
   if (!vaultToken) {
     return res.status(403).json({
@@ -87,6 +94,7 @@ function authenticate(req, res, next) {
 }
 
 module.exports = {
+  TEMP_TESTING_ADMIN_MODE,
   authenticate,
   signAdminToken,
   signVaultToken,

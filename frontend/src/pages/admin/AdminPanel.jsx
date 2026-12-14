@@ -185,11 +185,16 @@ function EyeIcon({ visible }) {
   );
 }
 
+// TEMPORARY TESTING FLAG — flip to false in one single edit before final production launch
+const TEMP_TESTING_ADMIN_MODE = true;
+const TEMP_TEST_EMAIL = 'testadmin@vyomausa.org';
+const TEMP_TEST_PASSWORD = 'VyomaTest@2026';
+
 function AdminLogin() {
   const { verifyEmailOtpLogin, loginWithEmailPassword } = useSiteContent();
-  const [loginMode, setLoginMode] = useState('otp'); // 'otp' | 'password'
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [loginMode, setLoginMode] = useState(TEMP_TESTING_ADMIN_MODE ? 'password' : 'otp'); // 'otp' | 'password'
+  const [email, setEmail] = useState(TEMP_TESTING_ADMIN_MODE ? TEMP_TEST_EMAIL : '');
+  const [password, setPassword] = useState(TEMP_TESTING_ADMIN_MODE ? TEMP_TEST_PASSWORD : '');
   const [showPassword, setShowPassword] = useState(false);
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [otpSent, setOtpSent] = useState(false);
@@ -823,7 +828,7 @@ export default function AdminPanel() {
   const [revealedPassword, setRevealedPassword] = useState('');
   const [sessionMinsLeft, setSessionMinsLeft] = useState(60);
   // Secondary OTP Vault Gate for Inbox & Receipts + Donations & Invoices
-  const [vaultUnlocked, setVaultUnlocked] = useState(() => Boolean(getVaultToken()));
+  const [vaultUnlocked, setVaultUnlocked] = useState(() => TEMP_TESTING_ADMIN_MODE || Boolean(getVaultToken()));
   const [vaultOtp, setVaultOtp] = useState('');
   const [vaultOtpSent, setVaultOtpSent] = useState(false);
   const [vaultBusy, setVaultBusy] = useState(false);

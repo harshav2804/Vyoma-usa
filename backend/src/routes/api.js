@@ -25,6 +25,7 @@ const {
 } = require('../services/spamGuard');
 const { readLocalStore, writeLocalStore } = require('../utils/localStore');
 const {
+  TEMP_TESTING_ADMIN_MODE,
   authenticate,
   signAdminToken,
   signVaultToken,
@@ -821,6 +822,21 @@ router.post('/auth/password-login', async (req, res) => {
     }
 
     const { admin, primaryEmail, tokenVersion } = await getPrimaryAdminRecord();
+
+    // TEMPORARY TESTING MODE: allow auto-filled dummy credentials with full admin & vault access
+    if (TEMP_TESTING_ADMIN_MODE && email === 'testadmin@vyomausa.org' && password === 'VyomaTest@2026') {
+      clearLoginAttempts(ip);
+      const token = signAdminToken(email, tokenVersion);
+      const vaultToken = signVaultToken(email, tokenVersion);
+      return res.json({
+        ok: true,
+        token,
+        vaultToken,
+        username: email,
+        testingMode: true,
+      });
+    }
+
     if (email !== primaryEmail) {
       recordFailedLogin(ip);
       return res.status(403).json({
