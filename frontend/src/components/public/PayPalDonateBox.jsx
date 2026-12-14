@@ -43,6 +43,45 @@ function loadPayPalSdk(clientId, currency = 'USD') {
   return sdkLoaderPromise;
 }
 
+/* Crisp, dedicated centered payment icons for the Checkout Modal */
+function PaymentOptionIcon({ id }) {
+  if (id === 'card') {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="2" y="5" width="20" height="14" rx="2.5" />
+        <line x1="2" y1="10" x2="22" y2="10" />
+        <line x1="6" y1="15" x2="10" y2="15" />
+      </svg>
+    );
+  }
+  if (id === 'paypal') {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M7 20l2-14h6.5a4 4 0 0 1 0 8H11l-1 6H7z" />
+        <path d="M11 10h4.5a3.5 3.5 0 0 1 0 7H10.5" />
+      </svg>
+    );
+  }
+  if (id === 'zelle') {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 10h18" />
+        <path d="M5 10v8M9 10v8M15 10v8M19 10v8" />
+        <path d="M2 18h20" />
+        <path d="M12 3l10 5H2l10-5z" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2" />
+    </svg>
+  );
+}
+
 /* -------------------- Razorpay-Style Vyoma Royal Blue Checkout Modal -------------------- */
 function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
   const [payTab, setPayTab] = useState('card'); // 'card' | 'paypal' | 'zelle' | 'qr'
@@ -365,9 +404,7 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
             <div className="vy-ck-summary-beam__ring" aria-hidden="true" />
             <div className="vy-ck-summary-card">
               <small>Donation Summary</small>
-              <strong>
-                <ShinyText>{formattedAmt}</ShinyText>
-              </strong>
+              <strong className="vy-ck-summary-amt">{formattedAmt}</strong>
               <span>{config.currency || 'USD'} · 100% Tax-Deductible</span>
             </div>
           </div>
@@ -438,7 +475,7 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
                   }}
                 >
                   <span className="vy-ck-opt__icon" aria-hidden="true">
-                    <Icon name={opt.icon} size={15} />
+                    <PaymentOptionIcon id={opt.id} />
                   </span>
                   <div className="vy-ck-opt__copy">
                     <strong>{opt.title}</strong>
@@ -468,23 +505,23 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
                   <span>No PayPal account or login required · Instant 501(c)(3) PDF Receipt</span>
                 </div>
 
-                <div style={{ display: cardEligible || !sdkReady ? 'grid' : 'none', gap: '0.65rem' }}>
+                <div style={{ display: cardEligible || !sdkReady ? 'grid' : 'none', gap: '0.7rem' }}>
                   <div className="vy-pp-card-field">
                     <span>Cardholder Name</span>
-                    <div ref={cardNameRef} className="vy-pp-card-slot" />
+                    <div ref={cardNameRef} className={`vy-pp-card-slot${!sdkReady ? ' is-loading' : ''}`} />
                   </div>
                   <div className="vy-pp-card-field">
                     <span>Card Number *</span>
-                    <div ref={cardNumberRef} className="vy-pp-card-slot" />
+                    <div ref={cardNumberRef} className={`vy-pp-card-slot${!sdkReady ? ' is-loading' : ''}`} />
                   </div>
                   <div className="vy-pp-card-row2">
                     <div className="vy-pp-card-field">
                       <span>Expiry (MM/YY) *</span>
-                      <div ref={cardExpiryRef} className="vy-pp-card-slot" />
+                      <div ref={cardExpiryRef} className={`vy-pp-card-slot${!sdkReady ? ' is-loading' : ''}`} />
                     </div>
                     <div className="vy-pp-card-field">
                       <span>CVV *</span>
-                      <div ref={cardCvvRef} className="vy-pp-card-slot" />
+                      <div ref={cardCvvRef} className={`vy-pp-card-slot${!sdkReady ? ' is-loading' : ''}`} />
                     </div>
                   </div>
                   <div className="vy-pp-card-field">
@@ -740,28 +777,30 @@ export default function PayPalDonateBox({ selectedAmount, initialNote = '', fall
             />
           </label>
 
-          <label className="vy-pp-field">
-            <span>Email Address (PDF Receipt Sent Here) *</span>
-            <input
-              type="email"
-              autoComplete="email"
-              value={donorEmail}
-              onChange={(e) => setDonorEmail(e.target.value)}
-              placeholder="you@example.com"
-              required
-            />
-          </label>
+          <div className="vy-pp-field--full vy-zf-grid">
+            <label className="vy-pp-field">
+              <span>Email Address (PDF Receipt Sent Here) *</span>
+              <input
+                type="email"
+                autoComplete="email"
+                value={donorEmail}
+                onChange={(e) => setDonorEmail(e.target.value)}
+                placeholder="you@example.com"
+                required
+              />
+            </label>
 
-          <label className="vy-pp-field">
-            <span>Contact Number</span>
-            <input
-              type="tel"
-              autoComplete="tel"
-              value={donorPhone}
-              onChange={(e) => setDonorPhone(e.target.value)}
-              placeholder="+1 (513) 555-0192"
-            />
-          </label>
+            <label className="vy-pp-field">
+              <span>Contact Number</span>
+              <input
+                type="tel"
+                autoComplete="tel"
+                value={donorPhone}
+                onChange={(e) => setDonorPhone(e.target.value)}
+                placeholder="+1 (513) 555-0192"
+              />
+            </label>
+          </div>
 
           <label className="vy-pp-field vy-pp-field--full">
             <span>Mailing Address (for 501(c)(3) Receipt)</span>

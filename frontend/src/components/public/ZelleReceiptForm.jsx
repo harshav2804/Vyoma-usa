@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Icon from '../common/Icon';
 import { cmsApi } from '../../services/cmsApi';
+import '../../styles/checkout-modal.css';
 
 export default function ZelleReceiptForm({ defaultAmount = 100 }) {
+  const fileRef = useRef(null);
   const [formRenderedAt] = useState(() => Date.now());
   const [hpWebsite, setHpWebsite] = useState('');
   const [form, setForm] = useState({
@@ -84,34 +86,23 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
 
   if (submitted) {
     return (
-      <div
-        role="status"
-        style={{
-          marginTop: '1rem',
-          padding: '1rem 1.1rem',
-          borderRadius: 14,
-          background: '#F5FAFF',
-          border: '1px solid rgba(7,86,166,0.22)',
-          textAlign: 'left',
-          display: 'grid',
-          gap: '0.45rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#0756A6', fontWeight: 700 }}>
-          <Icon name="check" size={16} />
-          <span>Zelle Receipt Verification Submitted!</span>
+      <div className="vy-zf-done" role="status">
+        <div className="vy-zf-done__head">
+          <span className="vy-zf-done__icon">
+            <Icon name="check" size={16} />
+          </span>
+          <strong>Zelle Receipt Verification Submitted!</strong>
         </div>
-        <p style={{ margin: 0, fontSize: '0.86rem', color: '#16324f', lineHeight: 1.5 }}>
-          {submitted.message}
-        </p>
-        <div style={{ fontSize: '0.8rem', color: '#4a6b8a' }}>
-          <strong>Tracking Receipt #:</strong> <code>{submitted.donation?.receiptNumber}</code> ·{' '}
-          <strong>Status:</strong> Pending Bank Match Verification
+        <p>{submitted.message}</p>
+        <div className="vy-zf-done__meta">
+          <span>
+            Tracking Receipt #: <code>{submitted.donation?.receiptNumber}</code>
+          </span>
+          <span>Status: Pending Bank Verification</span>
         </div>
         <button
           type="button"
           className="dn-cta-btn dn-cta-btn--soft"
-          style={{ marginTop: '0.35rem' }}
           onClick={() => {
             setSubmitted(null);
             setForm((p) => ({ ...p, zelleReference: '', proofUrl: '', proofFilename: '', note: '' }));
@@ -124,17 +115,7 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="vy-pp-box"
-      style={{
-        marginTop: '1.1rem',
-        paddingTop: '1rem',
-        borderTop: '1px solid rgba(7,86,166,0.14)',
-        textAlign: 'left',
-      }}
-      noValidate
-    >
+    <form onSubmit={handleSubmit} className="vy-zf-form" noValidate>
       <input
         type="text"
         name="website"
@@ -146,18 +127,17 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
         style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none', height: 0, width: 0 }}
       />
 
-      <div style={{ marginBottom: '0.7rem' }}>
-        <strong style={{ display: 'block', fontSize: '0.95rem', color: '#0756A6' }}>
-          Compulsory: Request Official 501(c)(3) Zelle Tax Receipt
-        </strong>
-        <span style={{ display: 'block', fontSize: '0.79rem', color: '#4a6b8a', marginTop: '0.15rem' }}>
-          After sending your Zelle transfer, fill in all details below and attach your confirmation screenshot. Once
-          Vyoma USA matches your transfer in our bank statement, your official PDF receipt will be emailed automatically.
-        </span>
+      <div className="vy-zf-head">
+        <span className="vy-zf-badge">Compulsory for 501(c)(3) Receipt</span>
+        <h4>Request Official Zelle Tax Receipt</h4>
+        <p>
+          After sending your Zelle transfer, submit your details and confirmation screenshot below. Once Vyoma USA
+          matches your transfer against our bank statement, your official PDF receipt will be emailed automatically.
+        </p>
       </div>
 
-      <div className="vy-pp-grid">
-        <label className="vy-pp-field">
+      <div className="vy-zf-grid">
+        <label className="vy-zf-field">
           <span>Full Name *</span>
           <input
             type="text"
@@ -168,8 +148,8 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
           />
         </label>
 
-        <label className="vy-pp-field">
-          <span>Email (PDF Receipt Sent Here) *</span>
+        <label className="vy-zf-field">
+          <span>Email (Receipt Sent Here) *</span>
           <input
             type="email"
             required
@@ -179,7 +159,7 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
           />
         </label>
 
-        <label className="vy-pp-field">
+        <label className="vy-zf-field">
           <span>Contact Number *</span>
           <input
             type="tel"
@@ -190,9 +170,9 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
           />
         </label>
 
-        <label className="vy-pp-field">
+        <label className="vy-zf-field">
           <span>Amount Sent (USD) *</span>
-          <div className="vy-pp-amt-wrap">
+          <div className="vy-zf-amt">
             <i>$</i>
             <input
               type="number"
@@ -205,7 +185,7 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
           </div>
         </label>
 
-        <label className="vy-pp-field vy-pp-field--full">
+        <label className="vy-zf-field vy-zf-field--full">
           <span>Full Mailing Address (Street, City, State, ZIP) *</span>
           <input
             type="text"
@@ -216,7 +196,7 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
           />
         </label>
 
-        <label className="vy-pp-field">
+        <label className="vy-zf-field">
           <span>Transfer Date *</span>
           <input
             type="date"
@@ -226,7 +206,7 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
           />
         </label>
 
-        <label className="vy-pp-field">
+        <label className="vy-zf-field">
           <span>Zelle Confirmation / Reference # *</span>
           <input
             type="text"
@@ -237,7 +217,7 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
           />
         </label>
 
-        <label className="vy-pp-field vy-pp-field--full">
+        <label className="vy-zf-field vy-zf-field--full">
           <span>Sender Bank / Zelle Account Name *</span>
           <input
             type="text"
@@ -248,24 +228,31 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
           />
         </label>
 
-        <label className="vy-pp-field vy-pp-field--full">
-          <span>Upload Zelle Payment Screenshot / PDF Proof * (max 5 MB)</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
-            <input
-              type="file"
-              accept="image/*,application/pdf"
-              onChange={handleProofUpload}
+        <div className="vy-zf-field vy-zf-field--full">
+          <span>Zelle Payment Screenshot / PDF Proof * (max 5 MB)</span>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*,application/pdf"
+            onChange={handleProofUpload}
+            disabled={uploading}
+            hidden
+          />
+          <div className={`vy-zf-upload${form.proofUrl ? ' is-attached' : ''}`}>
+            <button
+              type="button"
+              className="vy-zf-upload__btn"
+              onClick={() => fileRef.current?.click()}
               disabled={uploading}
-              style={{ padding: '0.4rem', background: '#FFFFFF' }}
-            />
-            {uploading && <span style={{ fontSize: '0.8rem', color: '#0756A6', fontWeight: 700 }}>Uploading…</span>}
-            {form.proofUrl && (
-              <span style={{ fontSize: '0.8rem', color: '#166534', fontWeight: 700 }}>
-                ✓ Attached: {form.proofFilename}
-              </span>
-            )}
+            >
+              <Icon name="upload" size={15} />
+              <span>{uploading ? 'Uploading Proof…' : form.proofUrl ? 'Replace Proof File' : 'Choose Screenshot / PDF'}</span>
+            </button>
+            <span className="vy-zf-upload__name">
+              {form.proofUrl ? `✓ ${form.proofFilename}` : 'PNG, JPG, WEBP, or PDF confirmation required'}
+            </span>
           </div>
-        </label>
+        </div>
       </div>
 
       {error && (
@@ -281,4 +268,3 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
     </form>
   );
 }
-
