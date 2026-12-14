@@ -98,11 +98,11 @@
   display: flex;
   width: max-content;
   will-change: transform;
-  animation: rb-marquee-scroll 42s linear infinite;
+  animation: rb-marquee-scroll 85s linear infinite;
 }
 
 .rb-marquee--slow .rb-marquee__track {
-  animation-duration: 54s;
+  animation-duration: 110s;
 }
 
 .rb-marquee--reverse .rb-marquee__track {
@@ -117,11 +117,11 @@
 
 @media (max-width: 768px) {
   .rb-marquee__track {
-    animation-duration: 30s;
+    animation-duration: 78s;
   }
 
   .rb-marquee--slow .rb-marquee__track {
-    animation-duration: 36s;
+    animation-duration: 98s;
   }
 }
 
