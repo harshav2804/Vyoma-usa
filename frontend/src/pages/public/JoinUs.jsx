@@ -480,8 +480,13 @@ export default function JoinUs() {
                     <a href="/donate" className="vy-contact-pill">
                       Donate Online <Icon name="arrow" size={13} />
                     </a>
-                    <a href="/donate?tab=annual" className="vy-contact-pill">
-                      Monthly / Yearly <Icon name="arrow" size={13} />
+                    <a
+                      href="https://www.paypal.com/donate/?hosted_button_id=L2TQMDR49QGXU&source=qr"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="vy-contact-pill"
+                    >
+                      Monthly / Yearly <Icon name="external" size={13} />
                     </a>
                     <a href="/matching-donations" className="vy-contact-pill">
                       Matching Donation <Icon name="arrow" size={13} />

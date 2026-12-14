@@ -780,7 +780,14 @@ function Support() {
                   <h3>Annual Scheme</h3>
                   <p>Sustain Sanskrit education year-round and help Vyoma plan long-term digital &amp; academic initiatives.</p>
                   <div className="lux-channel__action">
-                    <Button href="/donate?tab=annual" variant="light" size="md" icon="arrow" className="lux-pill-btn">
+                    <Button
+                      href="https://www.paypal.com/donate/?hosted_button_id=L2TQMDR49QGXU&source=qr"
+                      variant="light"
+                      size="md"
+                      icon="external"
+                      external
+                      className="lux-pill-btn"
+                    >
                       Join Annual Scheme
                     </Button>
                   </div>

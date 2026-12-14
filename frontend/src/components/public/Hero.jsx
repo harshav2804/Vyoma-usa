@@ -76,7 +76,12 @@ export default function Hero() {
               </Button>
             </Magnet>
             <Magnet>
-              <Button href="/donate?tab=annual" variant="outline" size="lg">
+              <Button
+                href="https://www.paypal.com/donate/?hosted_button_id=L2TQMDR49QGXU&source=qr"
+                variant="outline"
+                size="lg"
+                external
+              >
                 {hero.secondaryCta}
               </Button>
             </Magnet>
