@@ -476,18 +476,47 @@
   min-width: 0;
 }
 
-.vy-ck-opt strong {
+.vy-ck-opt__copy strong {
   display: block;
-  font-size: 0.86rem;
+  font-size: 0.87rem;
   color: #16324f;
+  line-height: 1.25;
 }
 
-.vy-ck-opt span {
+.vy-ck-opt__copy span {
   display: block;
   font-size: 0.72rem;
   color: #547290;
-  margin-top: 0.12rem;
+  margin-top: 0.14rem;
   line-height: 1.3;
+}
+
+.vy-ck-receipt-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.77rem;
+  line-height: 1.45;
+  color: #e8f3fc;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.vy-ck-receipt-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.vy-ck-donor-pill__ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .vy-ck-opt.is-active {
@@ -514,7 +543,7 @@
   border-color: #0756a6;
 }
 
-.vy-ck-opt.is-active strong {
+.vy-ck-opt.is-active .vy-ck-opt__copy strong {
   color: #0756a6;
 }
 

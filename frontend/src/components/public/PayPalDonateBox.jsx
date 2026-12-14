@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '../common/Icon';
 import Logo from '../common/Logo';
-import { Magnet, ShinyText, SpotlightCard } from '../common/MotionBits';
+import { Magnet, SpotlightCard } from '../common/MotionBits';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { cmsApi } from '../../services/cmsApi';
 import '../../styles/checkout-modal.css';
@@ -365,10 +365,8 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
   const qrHref = `${PAYPAL_QR_URL}&amount=${encodeURIComponent(donor.amount)}&currency_code=USD`;
 
   const OPTIONS = [
-    { id: 'card', icon: 'shield', title: 'Debit / Credit Card', sub: 'No PayPal login · Visa, MC, Amex' },
-    { id: 'paypal', icon: 'heart', title: 'PayPal Account', sub: 'Quick PayPal balance popup' },
-    { id: 'zelle', icon: 'phone', title: 'Zelle Transfer', sub: 'Zero Fee · 100% to Mission' },
-    { id: 'qr', icon: 'globe', title: 'Monthly / Yearly QR', sub: 'Scan for recurring giving' },
+    { id: 'card', title: 'Debit / Credit Card', sub: 'No PayPal login · Visa, MC, Amex' },
+    { id: 'paypal', title: 'PayPal Account', sub: 'Pay with PayPal balance popup' },
   ];
 
   return (
@@ -380,19 +378,16 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
       onClick={() => !submitting && onClose()}
     >
       <div className="vy-ck-modal" onClick={(e) => e.stopPropagation()}>
-        {/* Left Royal Vyoma Blue Summary Column with React Bits–style Aurora, Orbiting Beam & Glass Seal */}
+        {/* Left Royal Vyoma Blue Summary Column — Clean, Executive & Uncluttered */}
         <aside className="vy-ck-left">
           <div className="vy-ck-orbs" aria-hidden="true">
             <span className="vy-ck-orb vy-ck-orb--1" />
             <span className="vy-ck-orb vy-ck-orb--2" />
           </div>
-          <span className="vy-ck-sa-wm" lang="sa" aria-hidden="true">
-            विद्या दानम्
-          </span>
 
           <div className="vy-ck-brand">
             <div className="vy-ck-brand__logo">
-              <Logo width={104} transparent />
+              <Logo width={100} transparent />
             </div>
             <div>
               <strong id="vy-ck-title">Vyoma USA</strong>
@@ -410,23 +405,18 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
           </div>
 
           <div className="vy-ck-donor-pill">
-            <Icon name="users" size={14} />
+            <div className="vy-ck-donor-pill__ico" aria-hidden="true">
+              <Icon name="users" size={15} />
+            </div>
             <div>
               <strong>{donor.donorName}</strong>
               <span>{donor.donorEmail}</span>
             </div>
           </div>
 
-          <div className="vy-ck-holo-card" aria-hidden="true">
-            <div className="vy-ck-holo-card__top">
-              <span>VYOMA SEVA PASS</span>
-              <i>501(c)(3)</i>
-            </div>
-            <p lang="sa">संस्कृतम् · संस्कृतिः · संस्कारः</p>
-            <div className="vy-ck-holo-card__foot">
-              <span>Instant IRS PDF Receipt</span>
-              <strong>{formattedAmt}</strong>
-            </div>
+          <div className="vy-ck-receipt-note">
+            <Icon name="check" size={14} />
+            <span>Official single-page 501(c)(3) PDF receipt emailed automatically</span>
           </div>
 
           {config.mode === 'sandbox' && (
@@ -439,12 +429,12 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
           </div>
         </aside>
 
-        {/* Right Workspace: Payment Options List + Active Panel */}
+        {/* Right Workspace: Payment Options + Active Checkout Form */}
         <div className="vy-ck-right">
           <div className="vy-ck-topbar">
             <div className="vy-ck-topbar__title">
               <span className="vy-ck-live-dot" aria-hidden="true" />
-              <strong>Payment Options</strong>
+              <strong>Choose Payment Method</strong>
             </div>
             <button
               type="button"
@@ -458,7 +448,7 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
           </div>
 
           <div className="vy-ck-body">
-            {/* Center Payment Method List with React Bits SpotlightCard */}
+            {/* Center Payment Method List — 2 Clean Online Methods */}
             <nav className="vy-ck-nav" role="tablist" aria-label="Payment methods">
               {OPTIONS.map((opt) => (
                 <SpotlightCard
@@ -474,9 +464,9 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
                     setError('');
                   }}
                 >
-                  <span className="vy-ck-opt__icon" aria-hidden="true">
+                  <div className="vy-ck-opt__icon" aria-hidden="true">
                     <PaymentOptionIcon id={opt.id} />
-                  </span>
+                  </div>
                   <div className="vy-ck-opt__copy">
                     <strong>{opt.title}</strong>
                     <span>{opt.sub}</span>
@@ -540,17 +530,15 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
                     <p
                       style={{
                         margin: 0,
-                        fontSize: '0.75rem',
+                        fontSize: '0.73rem',
                         color: '#4a6b8a',
                         background: '#f4f9fe',
-                        padding: '0.45rem 0.65rem',
+                        padding: '0.38rem 0.6rem',
                         borderRadius: 8,
                         border: '1px solid rgba(7,86,166,0.12)',
                       }}
                     >
-                      <strong>Sandbox Mode:</strong> Real cards are rejected by PayPal Sandbox. Use a PayPal Sandbox test
-                      card from <strong>developer.paypal.com → Testing Tools → Credit Card Generator</strong> (any future
-                      expiry + 3-digit CVV).
+                      <strong>Sandbox Mode:</strong> Use a PayPal Sandbox test card (future expiry + 3-digit CVV).
                     </p>
                   )}
 
