@@ -98,19 +98,31 @@
   display: flex;
   width: max-content;
   will-change: transform;
-  animation: rb-marquee-scroll 64s linear infinite;
+  animation: rb-marquee-scroll 42s linear infinite;
 }
 
 .rb-marquee--slow .rb-marquee__track {
-  animation-duration: 96s;
+  animation-duration: 54s;
 }
 
 .rb-marquee--reverse .rb-marquee__track {
   animation-direction: reverse;
 }
 
-.rb-marquee:hover .rb-marquee__track {
-  animation-play-state: paused;
+@media (hover: hover) and (pointer: fine) {
+  .rb-marquee:hover .rb-marquee__track {
+    animation-play-state: paused;
+  }
+}
+
+@media (max-width: 768px) {
+  .rb-marquee__track {
+    animation-duration: 30s;
+  }
+
+  .rb-marquee--slow .rb-marquee__track {
+    animation-duration: 36s;
+  }
 }
 
 .rb-marquee__group {
@@ -13190,7 +13202,15 @@ body,
 }
 
 .lux-patrons__slider.is-centered {
-  justify-content: center;
+  justify-content: flex-start;
+}
+
+.lux-patrons__slider.is-centered .lux-patron-slide:first-child {
+  margin-left: auto;
+}
+
+.lux-patrons__slider.is-centered .lux-patron-slide:last-child {
+  margin-right: auto;
 }
 
 .lux-patron-slide {
@@ -13354,8 +13374,7 @@ body,
     filter: none !important;
   }
 
-  .rb-shiny,
-  .rb-marquee__track {
+  .rb-shiny {
     animation: none !important;
   }
 

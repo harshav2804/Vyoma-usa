@@ -466,9 +466,24 @@ function PatronsAndSupporters() {
   const slidePatrons = (dir) => {
     const el = patronTrackRef.current;
     if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    if (maxScroll <= 4) return;
     const card = el.querySelector('.lux-patron-slide');
-    const step = card ? card.getBoundingClientRect().width + 20 : 280;
-    el.scrollBy({ left: dir * step * 2, behavior: 'smooth' });
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const step = (card ? card.getBoundingClientRect().width + 18 : 220) * (isMobile ? 1 : 2);
+    const current = el.scrollLeft;
+
+    if (dir > 0) {
+      if (current >= maxScroll - 8) {
+        el.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        el.scrollTo({ left: Math.min(maxScroll, current + step), behavior: 'smooth' });
+      }
+    } else if (current <= 8) {
+      el.scrollTo({ left: maxScroll, behavior: 'smooth' });
+    } else {
+      el.scrollTo({ left: Math.max(0, current - step), behavior: 'smooth' });
+    }
   };
 
   const modalList = directoryModal === 'patrons' ? PATRONS : SUPPORTERS;
@@ -491,7 +506,7 @@ function PatronsAndSupporters() {
         <div className="lux-honor-bar">
           <span className="lux-honor-bar__count">{PATRONS.length} Patrons</span>
           <div className="lux-honor-bar__actions">
-            {PATRONS.length > 4 && (
+            {PATRONS.length > 1 && (
               <>
                 <button
                   type="button"
