@@ -22,8 +22,19 @@ const LOGO_CANDIDATES = [
   path.join(__dirname, '..', '..', '..', 'frontend', 'build', 'assets', 'images', 'vyoma-logo-320.png'),
 ];
 
+const SIGNATURE_CANDIDATES = [
+  path.join(__dirname, '..', 'assets', 'mahesh-signature.png'),
+];
+
 function resolveLogoPath() {
   for (const p of LOGO_CANDIDATES) {
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
+function resolveSignaturePath() {
+  for (const p of SIGNATURE_CANDIDATES) {
     if (fs.existsSync(p)) return p;
   }
   return null;
@@ -346,31 +357,44 @@ function generateDonationReceiptPdf(donation) {
         );
 
       // 7. Signatory & Contact Footer (Single-Page Bottom Block)
-      const footY = 668;
+      const footY = 662;
       // Left: Official Contact Details
       doc
         .fillColor(NAVY)
         .font('Helvetica-Bold')
         .fontSize(9.5)
-        .text(ORG_INFO.legalName, 48, footY, { lineBreak: false });
+        .text(ORG_INFO.legalName, 48, footY + 6, { lineBreak: false });
       doc
         .fillColor(MUTED)
         .font('Helvetica')
         .fontSize(8.6)
-        .text(`EIN: ${ORG_INFO.ein}`, 48, footY + 14, { lineBreak: false })
-        .text(`${ORG_INFO.phone}  |  ${ORG_INFO.email}`, 48, footY + 27, { lineBreak: false })
-        .text(ORG_INFO.website, 48, footY + 40, { lineBreak: false });
+        .text(`EIN: ${ORG_INFO.ein}`, 48, footY + 20, { lineBreak: false })
+        .text(`${ORG_INFO.phone}  |  ${ORG_INFO.email}`, 48, footY + 33, { lineBreak: false })
+        .text(ORG_INFO.website, 48, footY + 46, { lineBreak: false });
 
-      // Right: Authorized Signatory
+      // Right: Authorized Signatory with Mahesh Nagesh's Official Signature
       doc
         .fillColor(MUTED)
         .font('Helvetica')
         .fontSize(9)
         .text(`For ${ORG_INFO.legalName}`, W - 260, footY, { width: 212, align: 'right', lineBreak: false });
 
+      const sigPath = resolveSignaturePath();
+      if (sigPath) {
+        try {
+          doc.image(sigPath, W - 178, footY + 12, {
+            fit: [130, 34],
+            align: 'right',
+            valign: 'bottom',
+          });
+        } catch {
+          // fallback cleanly if signature image cannot be decoded
+        }
+      }
+
       doc
-        .moveTo(W - 220, footY + 34)
-        .lineTo(W - 48, footY + 34)
+        .moveTo(W - 220, footY + 48)
+        .lineTo(W - 48, footY + 48)
         .lineWidth(0.8)
         .strokeColor(NAVY)
         .stroke();
@@ -379,12 +403,12 @@ function generateDonationReceiptPdf(donation) {
         .fillColor(NAVY)
         .font('Helvetica-Bold')
         .fontSize(11)
-        .text(ORG_INFO.signatory, W - 260, footY + 39, { width: 212, align: 'right', lineBreak: false });
+        .text(ORG_INFO.signatory, W - 260, footY + 53, { width: 212, align: 'right', lineBreak: false });
       doc
         .fillColor(MUTED)
         .font('Helvetica')
         .fontSize(8)
-        .text('Authorized Signatory', W - 260, footY + 53, { width: 212, align: 'right', lineBreak: false });
+        .text('Authorized Signatory', W - 260, footY + 67, { width: 212, align: 'right', lineBreak: false });
 
       // Bottom Royal Bar
       doc.rect(28, H - 36, W - 56, 8).fill(NAVY);
