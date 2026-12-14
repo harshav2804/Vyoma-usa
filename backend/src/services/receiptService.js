@@ -150,67 +150,64 @@ function generateDonationReceiptPdf(donation) {
       doc.roundedRect(22, 22, W - 44, H - 44, 14).lineWidth(1.6).strokeColor(NAVY).stroke();
       doc.roundedRect(27, 27, W - 54, H - 54, 11).lineWidth(0.6).strokeColor(SKY).stroke();
 
-      // 2. Royal Vyoma Blue Top Header Band
+      // 2. Executive Royal Blue & Crisp White Letterhead Header (Exact Logo — Zero Sticker/Box)
       doc.save();
       doc.roundedRect(28, 28, W - 56, 126, 10).clip();
-      doc.rect(28, 28, W - 56, 126).fill(NAVY);
-      // Decorative subtle azure accent arc on top right
-      doc.circle(W - 40, 40, 95).fillOpacity(0.14).fill(SKY);
-      doc.circle(W - 110, 145, 70).fillOpacity(0.1).fill('#FFFFFF');
+      // Pure white letterhead background with whisper-soft ice-blue diagonal sheen on far right
+      doc.rect(28, 28, W - 56, 126).fill('#FFFFFF');
+      doc.circle(W - 32, 36, 115).fillOpacity(0.45).fill(ICE);
+      doc.circle(W - 115, 148, 72).fillOpacity(0.32).fill(TINT);
+      doc.fillOpacity(1);
+      // Luxury Royal Navy + Azure top crown ribbon
+      doc.rect(28, 28, W - 56, 10).fill(NAVY);
+      doc.rect(28, 38, W - 56, 2.5).fill(ROYAL);
       doc.restore();
       doc.fillOpacity(1);
 
-      // Embedded Vyoma Official Logo in Die-Cut White Sticker Format
+      // Exact Vyoma Official Logo directly on clean white letterhead (no sticker, no pill, no border)
       const logoPath = resolveLogoPath();
-      // Soft elevation shadow behind sticker
-      doc.save();
-      doc.roundedRect(44, 46, 128, 76, 38).fillOpacity(0.28).fill('#032B57');
-      doc.restore();
-      doc.fillOpacity(1);
-
-      // Crisp white die-cut sticker body + double sky-blue inner ring
-      doc.roundedRect(42, 43, 128, 76, 38).fillAndStroke('#FFFFFF', '#DCEEFB');
-      doc
-        .roundedRect(45.5, 46.5, 121, 69, 34.5)
-        .lineWidth(0.9)
-        .strokeColor(SKY)
-        .stroke();
-
       if (logoPath) {
         try {
-          doc.image(logoPath, 54, 51, { fit: [104, 60], align: 'center', valign: 'center' });
+          doc.image(logoPath, 44, 52, { fit: [122, 82], align: 'center', valign: 'center' });
         } catch {
-          doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(18).text('VYOMA', 68, 72);
+          doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(20).text('VYOMA', 56, 82);
         }
       } else {
-        doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(18).text('VYOMA USA', 56, 72);
+        doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(18).text('VYOMA USA', 50, 82);
       }
+
+      // Crisp vertical sky-blue divider between exact logo and organization credentials
+      doc.moveTo(178, 56).lineTo(178, 134).lineWidth(1).strokeColor(SKY).stroke();
 
       // Organization Title & 501(c)(3) Credentials
       doc
-        .fillColor('#FFFFFF')
+        .fillColor(NAVY)
         .font('Helvetica-Bold')
         .fontSize(18.5)
-        .text(ORG_INFO.legalName, 184, 48, { width: 380, lineBreak: false });
+        .text(ORG_INFO.legalName, 194, 55, { width: 374, lineBreak: false });
 
       doc
-        .fillColor(ICE)
+        .fillColor(ROYAL)
         .font('Helvetica-Bold')
         .fontSize(9.5)
-        .text(`EIN: ${ORG_INFO.ein}   |   ${ORG_INFO.status}`, 184, 73, { width: 380, lineBreak: false });
+        .text(`EIN: ${ORG_INFO.ein}   |   ${ORG_INFO.status}`, 194, 80, { width: 374, lineBreak: false });
 
       doc
-        .fillColor('#DCEEFB')
+        .fillColor(INK)
         .font('Helvetica')
         .fontSize(9)
-        .text(`Address: ${ORG_INFO.address}`, 184, 90, { width: 380, lineBreak: false })
-        .text(`${ORG_INFO.phone}   |   ${ORG_INFO.email}   |   ${ORG_INFO.website}`, 184, 104, {
-          width: 380,
+        .text(`Address: ${ORG_INFO.address}`, 194, 98, { width: 374, lineBreak: false });
+      doc
+        .fillColor(MUTED)
+        .font('Helvetica')
+        .fontSize(8.8)
+        .text(`${ORG_INFO.phone}   |   ${ORG_INFO.email}   |   ${ORG_INFO.website}`, 194, 113, {
+          width: 374,
           lineBreak: false,
         });
 
-      // Subtle Royal Accent Strip at bottom of header
-      doc.rect(28, 148, W - 56, 6).fill(ROYAL);
+      // Executive Royal Navy divider bar closing the letterhead
+      doc.rect(28, 150, W - 56, 4).fill(NAVY);
 
       // 3. Receipt Banner + Amount Highlight Box
       const metaY = 168;
