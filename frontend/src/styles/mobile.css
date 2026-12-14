@@ -1042,3 +1042,270 @@ body.no-scroll {
     font-size: 0.9rem !important;
   }
 }
+
+/* ==========================================================================
+   Global Scroll Lock, Zero Horizontal Overflow & Full Mobile Modal/Page Polish
+   ========================================================================== */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+html.no-scroll,
+body.no-scroll {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+/* ---------- Donation Thank-You Modal (All Viewports + Mobile Safe Scroll) ---------- */
+.dn-ty-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0.85rem !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+.dn-ty-wrap {
+  width: 100% !important;
+  max-width: 660px !important;
+  max-height: 92dvh !important;
+  margin: 0 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.dn-ty-star {
+  max-height: 92dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.dn-ty-modal {
+  max-height: 92dvh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+.dn-ty-pdf-err {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------- Donate, Matching, Events & Modals: Tablet & Mobile (<= 900px) ---------- */
+@media (max-width: 900px) {
+  .dn-hero {
+    padding-top: calc(var(--header-h, 76px) + 1.4rem) !important;
+    padding-bottom: 2.5rem !important;
+  }
+
+  .dn-hero__grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 1.5rem !important;
+  }
+
+  .dn-pillars,
+  .dn-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .md-hero__grid,
+  .md-flow-grid,
+  .md-claim-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* ---------- Phones (<= 640px) ---------- */
+@media (max-width: 640px) {
+  .dn-ty-backdrop {
+    padding: 0.45rem !important;
+    align-items: center !important;
+  }
+
+  .dn-ty-wrap,
+  .dn-ty-star,
+  .dn-ty-modal {
+    max-height: 94dvh !important;
+    border-radius: 18px !important;
+  }
+
+  .dn-ty-hero {
+    padding: 1.35rem 1.1rem 1.15rem !important;
+  }
+
+  .dn-ty-crest {
+    width: 44px !important;
+    height: 44px !important;
+    margin-bottom: 0.55rem !important;
+  }
+
+  .dn-ty-sanskrit {
+    font-size: 0.82rem !important;
+  }
+
+  .dn-ty-hero h2 {
+    font-size: 1.38rem !important;
+    line-height: 1.2 !important;
+  }
+
+  .dn-ty-sub {
+    font-size: 0.84rem !important;
+    line-height: 1.45 !important;
+    margin-top: 0.45rem !important;
+  }
+
+  .dn-ty-close {
+    top: 0.65rem !important;
+    right: 0.65rem !important;
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .dn-ty-body {
+    padding: 1rem 0.95rem 1.35rem !important;
+    gap: 0.8rem !important;
+  }
+
+  .dn-ty-receipt-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.5rem !important;
+  }
+
+  .dn-ty-receipt-cell {
+    padding: 0.6rem 0.75rem !important;
+  }
+
+  .dn-ty-status {
+    font-size: 0.8rem !important;
+    padding: 0.5rem 0.7rem !important;
+    align-items: flex-start !important;
+  }
+
+  .dn-ty-primary-actions .dn-cta-btn {
+    width: 100% !important;
+    font-size: 0.88rem !important;
+    padding: 0.78rem 0.9rem !important;
+    text-align: center !important;
+    justify-content: center !important;
+  }
+
+  .dn-ty-refer {
+    padding: 0.9rem 0.85rem !important;
+    gap: 0.6rem !important;
+  }
+
+  .dn-ty-refer h3 {
+    font-size: 0.98rem !important;
+  }
+
+  .dn-ty-refer p {
+    font-size: 0.8rem !important;
+  }
+
+  .dn-ty-refer__link-box {
+    flex-direction: column !important;
+  }
+
+  .dn-ty-refer__link-box button {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 0.62rem 0.9rem !important;
+  }
+
+  .dn-ty-share-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.45rem !important;
+  }
+
+  .dn-share-btn {
+    justify-content: center !important;
+    width: 100% !important;
+    padding: 0.52rem 0.6rem !important;
+    font-size: 0.8rem !important;
+  }
+
+  /* Donate Page Console & Form on Phones */
+  .dn-console {
+    padding: 1.05rem 0.95rem !important;
+    border-radius: 18px !important;
+  }
+
+  .dn-trust-pill {
+    flex-wrap: wrap !important;
+    gap: 0.4rem !important;
+    font-size: 0.76rem !important;
+    padding: 0.42rem 0.75rem !important;
+  }
+
+  .dn-stats-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.45rem !important;
+  }
+
+  .dn-stat {
+    padding: 0.65rem 0.4rem !important;
+  }
+
+  .dn-stat strong {
+    font-size: 1.05rem !important;
+  }
+
+  .dn-stat span {
+    font-size: 0.68rem !important;
+  }
+
+  .dn-methods {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.4rem !important;
+  }
+
+  .dn-tiers {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.4rem !important;
+  }
+
+  .vy-pp-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .dn-pillars,
+  .dn-steps {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .dn-steward-card__rows > div {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.15rem !important;
+  }
+
+  .dn-panel-qr {
+    flex-direction: column !important;
+    text-align: center !important;
+  }
+
+  /* Event Popup Modal Mobile Safe Scroll */
+  .ev-modal-card,
+  .ev-popup-card {
+    max-height: 90dvh !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from '../common/Icon';
 import { StarBorderCard } from '../common/MotionBits';
 import { cmsApi } from '../../services/cmsApi';
@@ -6,18 +7,52 @@ import { cmsApi } from '../../services/cmsApi';
 export default function DonationThankYouModal({ donation, org, onClose, onMakeAnother }) {
   const [referrerName, setReferrerName] = useState(donation?.donorName || '');
   const [copied, setCopied] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState('');
 
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
     window.addEventListener('keydown', onKey);
+    document.documentElement.classList.add('no-scroll');
     document.body.classList.add('no-scroll');
     return () => {
       window.removeEventListener('keydown', onKey);
+      document.documentElement.classList.remove('no-scroll');
       document.body.classList.remove('no-scroll');
     };
   }, [onClose]);
+
+  const handleDownloadPdf = async () => {
+    if (!donation?.receiptNumber || downloadingPdf) return;
+    const url = cmsApi.getReceiptPdfUrl(donation.receiptNumber);
+    const filename = `Vyoma-USA-Receipt-${donation.receiptNumber}.pdf`;
+    setDownloadingPdf(true);
+    setPdfError('');
+    try {
+      const res = await fetch(url, { method: 'GET' });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.message || `Could not download receipt (${res.status}).`);
+      }
+      const blob = await res.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+      setPdfError(err?.message || 'Opening receipt in a new tab…');
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vyomausa.org';
   const cleanRef = referrerName.trim();
@@ -48,7 +83,7 @@ export default function DonationThankYouModal({ donation, org, onClose, onMakeAn
     minimumFractionDigits: 2,
   });
 
-  return (
+  const modalNode = (
     <div className="dn-ty-backdrop" role="dialog" aria-modal="true" aria-labelledby="dn-ty-title" onClick={onClose}>
       <div className="dn-ty-wrap" onClick={(e) => e.stopPropagation()}>
         <StarBorderCard className="dn-ty-star">
@@ -104,15 +139,24 @@ export default function DonationThankYouModal({ donation, org, onClose, onMakeAn
 
               <div className="dn-ty-primary-actions">
                 {donation?.receiptNumber && (
-                  <a
-                    href={cmsApi.getReceiptPdfUrl(donation.receiptNumber)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    disabled={downloadingPdf}
                     className="dn-cta-btn"
                   >
                     <Icon name="award" size={16} />
-                    <span>Download Official 501(c)(3) PDF Receipt</span>
-                  </a>
+                    <span>
+                      {downloadingPdf
+                        ? 'Downloading Official PDF Receipt…'
+                        : 'Download Official 501(c)(3) PDF Receipt'}
+                    </span>
+                  </button>
+                )}
+                {pdfError && (
+                  <p className="dn-ty-pdf-err" role="alert">
+                    {pdfError}
+                  </p>
                 )}
                 <button type="button" className="dn-ty-secondary-btn" onClick={onMakeAnother}>
                   Make Another Contribution
@@ -175,5 +219,7 @@ export default function DonationThankYouModal({ donation, org, onClose, onMakeAn
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }
 
