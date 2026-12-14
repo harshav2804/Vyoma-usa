@@ -1110,8 +1110,8 @@ body.no-scroll {
 /* ---------- Donate, Matching, Events & Modals: Tablet & Mobile (<= 900px) ---------- */
 @media (max-width: 900px) {
   .dn-hero {
-    padding-top: calc(var(--header-h, 76px) + 1.4rem) !important;
-    padding-bottom: 2.5rem !important;
+    padding-top: 1.15rem !important;
+    padding-bottom: 2.25rem !important;
   }
 
   .dn-hero__grid {
