@@ -67,6 +67,16 @@ export default function HomeEventsShowcase() {
     el.scrollBy({ left: dir * step, behavior: 'smooth' });
   };
 
+  const scrollToSlide = (index) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const slides = el.querySelectorAll('.ev-slide');
+    const target = slides[index];
+    if (target) {
+      el.scrollTo({ left: target.offsetLeft, behavior: 'smooth' });
+    }
+  };
+
   useEffect(() => {
     if (popupEvents.length === 0 || dismissed) return undefined;
     let opened = false;
@@ -252,6 +262,22 @@ export default function HomeEventsShowcase() {
               </div>
             ))}
           </div>
+
+          {activeEvents.length > 1 && (
+            <div className="ev-dots" role="tablist" aria-label="Choose event slide">
+              {activeEvents.map((ev, idx) => (
+                <button
+                  key={ev.id || `dot-${idx}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeSlide === idx}
+                  aria-label={`View event ${idx + 1} of ${activeEvents.length}`}
+                  className={`ev-dot ${activeSlide === idx ? 'is-active' : ''}`}
+                  onClick={() => scrollToSlide(idx)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
