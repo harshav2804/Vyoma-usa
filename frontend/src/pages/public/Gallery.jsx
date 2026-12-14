@@ -183,7 +183,7 @@ export default function Gallery() {
               <h2>Help bring more Sanskrit workshops to communities across the U.S.</h2>
               <p>{ORG.legalName} · 501(c)(3) Non-Profit Public Charity · EIN {ORG.ein}</p>
             </div>
-            <Button href={LINKS.donate} variant="light" size="lg" icon="heart" external className="lux-pill-btn">
+            <Button href="/donate" variant="light" size="lg" icon="heart" className="lux-pill-btn">
               Donate to Vyoma
             </Button>
           </BlurReveal>

@@ -765,7 +765,7 @@ function Support() {
                   <h3>Donate via PayPal</h3>
                   <p>Make an immediate tax-deductible gift to support courses, webinars, and youth camps.</p>
                   <div className="lux-channel__action">
-                    <Button href={LINKS_LIVE.donate} variant="light" size="md" icon="external" external className="lux-pill-btn">
+                    <Button href="/donate" variant="light" size="md" icon="arrow" className="lux-pill-btn">
                       Donate Now
                     </Button>
                   </div>
@@ -780,7 +780,7 @@ function Support() {
                   <h3>Annual Scheme</h3>
                   <p>Sustain Sanskrit education year-round and help Vyoma plan long-term digital &amp; academic initiatives.</p>
                   <div className="lux-channel__action">
-                    <Button href={LINKS_LIVE.donateAnnual} variant="light" size="md" icon="external" external className="lux-pill-btn">
+                    <Button href="/donate?tab=annual" variant="light" size="md" icon="arrow" className="lux-pill-btn">
                       Join Annual Scheme
                     </Button>
                   </div>

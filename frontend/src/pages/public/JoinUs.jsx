@@ -282,14 +282,9 @@ export default function JoinUs() {
                       </button>
                     </Magnet>
                     {current.id === 'support' && (
-                      <a
-                        href={LINKS.donate}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="vy-link-inline"
-                      >
-                        <span>Donate via PayPal</span>
-                        <Icon name="external" size={14} />
+                      <a href="/donate" className="vy-link-inline">
+                        <span>Donate Online</span>
+                        <Icon name="arrow" size={14} />
                       </a>
                     )}
                   </div>
@@ -482,14 +477,14 @@ export default function JoinUs() {
                   </div>
 
                   <div className="vy-contact-links">
-                    <a href={LINKS.donate} target="_blank" rel="noopener noreferrer" className="vy-contact-pill">
-                      Donate via PayPal <Icon name="external" size={13} />
+                    <a href="/donate" className="vy-contact-pill">
+                      Donate Online <Icon name="arrow" size={13} />
                     </a>
-                    <a href={LINKS.donateAnnual} target="_blank" rel="noopener noreferrer" className="vy-contact-pill">
-                      Annual Scheme <Icon name="external" size={13} />
+                    <a href="/donate?tab=annual" className="vy-contact-pill">
+                      Monthly / Yearly <Icon name="arrow" size={13} />
                     </a>
-                    <a href={LINKS.matchingDonation} target="_blank" rel="noopener noreferrer" className="vy-contact-pill">
-                      Matching Donation <Icon name="external" size={13} />
+                    <a href="/matching-donations" className="vy-contact-pill">
+                      Matching Donation <Icon name="arrow" size={13} />
                     </a>
                   </div>
 

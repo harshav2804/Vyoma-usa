@@ -71,12 +71,12 @@ export default function Hero() {
 
           <div className="hero-give__actions">
             <Magnet>
-              <Button href={links.donate} variant="primary" size="lg" icon="heart" external>
+              <Button href="/donate" variant="primary" size="lg" icon="heart">
                 {hero.primaryCta}
               </Button>
             </Magnet>
             <Magnet>
-              <Button href={links.donateAnnual} variant="outline" size="lg" external>
+              <Button href="/donate?tab=annual" variant="outline" size="lg">
                 {hero.secondaryCta}
               </Button>
             </Magnet>

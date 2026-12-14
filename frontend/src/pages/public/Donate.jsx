@@ -58,7 +58,16 @@ export default function Donate() {
           },
         ];
 
-  const [method, setMethod] = useState('paypal');
+  const [method, setMethod] = useState(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      const tab = (p.get('tab') || p.get('method') || '').trim().toLowerCase();
+      if (['paypal', 'annual', 'zelle', 'match'].includes(tab)) return tab;
+    } catch {
+      // ignore
+    }
+    return 'paypal';
+  });
   const [urlPreFill] = useState(() => {
     try {
       const p = new URLSearchParams(window.location.search);
