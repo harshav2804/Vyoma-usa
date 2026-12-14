@@ -84,7 +84,7 @@ function PaymentOptionIcon({ id }) {
 
 /* -------------------- Razorpay-Style Vyoma Royal Blue Checkout Modal -------------------- */
 function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
-  const [payTab, setPayTab] = useState('card'); // 'card' | 'paypal' | 'zelle' | 'qr'
+  const [payTab, setPayTab] = useState('paypal'); // 'paypal' | 'card'
   const [sdkReady, setSdkReady] = useState(false);
   const [cardEligible, setCardEligible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -367,8 +367,8 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
   const qrHref = `${PAYPAL_QR_URL}&amount=${encodeURIComponent(donor.amount)}&currency_code=USD`;
 
   const OPTIONS = [
-    { id: 'card', title: 'Debit / Credit Card', sub: 'No PayPal login · Visa, MC, Amex' },
     { id: 'paypal', title: 'PayPal Account', sub: 'Pay with PayPal balance popup' },
+    { id: 'card', title: 'Debit / Credit Card', sub: 'No PayPal login · Visa, MC, Amex' },
   ];
 
   return (
