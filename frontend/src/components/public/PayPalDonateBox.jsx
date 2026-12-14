@@ -105,12 +105,14 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
   onSuccessRef.current = onSuccess;
 
   useEffect(() => {
+    document.documentElement.classList.add('no-scroll');
     document.body.classList.add('no-scroll');
     const onKey = (e) => {
       if (e.key === 'Escape' && !submitting) onClose();
     };
     document.addEventListener('keydown', onKey);
     return () => {
+      document.documentElement.classList.remove('no-scroll');
       document.body.classList.remove('no-scroll');
       document.removeEventListener('keydown', onKey);
     };
