@@ -24,7 +24,13 @@ const {
   getSpamSummary,
 } = require('../services/spamGuard');
 const { readLocalStore, writeLocalStore } = require('../utils/localStore');
-const { authenticate, signAdminToken, setActiveTokenVersion } = require('../middleware/authenticate');
+const {
+  authenticate,
+  signAdminToken,
+  signVaultToken,
+  requireVaultAccess,
+  setActiveTokenVersion,
+} = require('../middleware/authenticate');
 const {
   getPayPalConfig,
   createPayPalOrder,
@@ -393,6 +399,144 @@ function decryptVaultPassword(packed) {
     return '';
   }
 }
+
+// Protected: Request Red Security Alert Email + 6-Digit Vault OTP to unlock Inbox & Receipts / Donations & Invoices
+router.post('/auth/vault-otp/request', authenticate, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const ip = getClientIp(req);
+    const section = sanitizePlainText(req.body?.section || 'Inbox & Receipts / Donations & Invoices', 80);
+    const { primaryEmail } = await getPrimaryAdminRecord();
+    const actor = req.admin?.username || primaryEmail;
+    const timestamp = new Date().toLocaleString('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'long',
+      timeZone: 'America/New_York',
+    });
+
+    const code = String(crypto.randomInt(100000, 999999));
+    const hash = await bcrypt.hash(code, 10);
+    emailOtpStore.set('sec:vault-access', {
+      hash,
+      expiresAt: Date.now() + EMAIL_OTP_TTL_MS,
+      attempts: 0,
+      meta: { section, ip, actor },
+    });
+
+    const inbox = String(primaryEmail || DEFAULT_SUPPORT_EMAIL).trim().toLowerCase();
+    const maskedInbox = maskSupportEmail(inbox);
+
+    if (!isEmailConfigured()) {
+      console.log(`[Vault Red Alert OTP] Email not configured. Test Vault OTP for ${section}: ${code}`);
+      return res.json({
+        ok: true,
+        sent: false,
+        devMode: true,
+        maskedInbox,
+        testOtp: code,
+        message: `SMTP not configured — use test Vault OTP ${code}.`,
+      });
+    }
+
+    const from = getDefaultFrom('Vyoma USA Security Alert');
+    await sendMailSafe({
+      from,
+      to: inbox,
+      subject: `[SECURITY ALERT] OTP ${code} — Someone Tried to Access ${section}`,
+      html: `
+        <div style="font-family: Georgia, serif; max-width: 560px; margin: 0 auto; border: 2px solid #DC2626; border-radius: 14px; overflow: hidden;">
+          <div style="background: #B91C1C; color: #FFFFFF; padding: 22px 24px;">
+            <p style="margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #FECACA;">
+              VYOMA USA · HIGH-PRIORITY SECURITY ALERT
+            </p>
+            <h2 style="margin: 0; font-size: 21px; color: #FFFFFF;">
+              Someone Tried to Access ${section}
+            </h2>
+          </div>
+          <div style="padding: 24px; background: #FFF5F5; color: #7F1D1D; line-height: 1.65;">
+            <div style="background: #FEE2E2; border-left: 4px solid #DC2626; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px;">
+              <strong style="color: #991B1B; font-size: 14px;">
+                RESTRICTED ACCESS ATTEMPT DETECTED
+              </strong>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #7F1D1D;">
+                Someone in <strong>/vyomaadmin</strong> attempted to open <strong>${section}</strong> (Inbox, Receipts, Donations &amp; Invoices). Access is <strong>BLOCKED</strong> until the 6-digit OTP below is entered.
+              </p>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; background: #FFFFFF; border: 1px solid #FECACA; border-radius: 8px;">
+              <tr><td style="padding: 8px 12px; color: #991B1B; font-weight: 700;">Section Requested</td><td style="padding: 8px 12px; color: #16324f; font-weight: 700;">${section}</td></tr>
+              <tr><td style="padding: 8px 12px; color: #991B1B; font-weight: 700;">Signed-In Account</td><td style="padding: 8px 12px; color: #16324f;">${actor}</td></tr>
+              <tr><td style="padding: 8px 12px; color: #991B1B; font-weight: 700;">IP Address</td><td style="padding: 8px 12px; color: #16324f;">${ip}</td></tr>
+              <tr><td style="padding: 8px 12px; color: #991B1B; font-weight: 700;">Time (EST/EDT)</td><td style="padding: 8px 12px; color: #16324f;">${timestamp}</td></tr>
+            </table>
+
+            <p style="margin: 14px 0 8px; font-weight: 700; color: #991B1B;">
+              If this was YOU, enter this 6-digit Security OTP to unlock access:
+            </p>
+            <div style="margin: 12px 0 18px; padding: 16px; border-radius: 12px; background: #FFFFFF; border: 2px dashed #DC2626; text-align: center;">
+              <span style="font-size: 34px; font-weight: 700; letter-spacing: 0.28em; color: #B91C1C;">${code}</span>
+            </div>
+
+            <p style="font-size: 12.5px; color: #991B1B; margin: 0; font-weight: 700;">
+              WARNING: If you did NOT try to open ${section}, DO NOT share this OTP and change your Admin password immediately. This code expires in 5 minutes.
+            </p>
+          </div>
+        </div>
+      `,
+    });
+
+    return res.json({
+      ok: true,
+      sent: true,
+      maskedInbox,
+      message: `Red Security Alert & 6-digit OTP sent to ${maskedInbox}. Enter the code below to unlock Inbox & Donations.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'Failed to send Security Alert OTP.' });
+  }
+});
+
+// Protected: Verify 6-Digit Vault OTP & Issue 30-Minute Vault Access Token
+router.post('/auth/vault-otp/verify', authenticate, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const code = String(req.body?.otp || '').replace(/[^0-9]/g, '');
+    if (code.length !== 6) {
+      return res.status(400).json({ ok: false, message: 'Enter the 6-digit Security OTP from the red alert email.' });
+    }
+
+    const entry = emailOtpStore.get('sec:vault-access');
+    if (!entry) {
+      return res.status(401).json({ ok: false, message: 'No active Vault OTP found. Click "Send Security Alert OTP" first.' });
+    }
+    if (entry.expiresAt < Date.now()) {
+      emailOtpStore.delete('sec:vault-access');
+      return res.status(401).json({ ok: false, message: 'Vault OTP expired (5 minutes). Request a new code.' });
+    }
+
+    const match = await bcrypt.compare(code, entry.hash);
+    if (!match) {
+      entry.attempts += 1;
+      if (entry.attempts >= 5) emailOtpStore.delete('sec:vault-access');
+      return res.status(401).json({
+        ok: false,
+        message: `Incorrect 6-digit Vault OTP.${entry.attempts >= 5 ? ' Code invalidated — request a new OTP.' : ''}`,
+      });
+    }
+
+    emailOtpStore.delete('sec:vault-access');
+    const { primaryEmail, tokenVersion } = await getPrimaryAdminRecord();
+    const vaultToken = signVaultToken(primaryEmail, tokenVersion);
+    return res.json({
+      ok: true,
+      vaultToken,
+      expiresInMinutes: 30,
+      message: 'Verified! Inbox & Receipts and Donations & Invoices are now unlocked for 30 minutes.',
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'Vault OTP verification failed.' });
+  }
+});
 
 // Protected: Request a fresh 6-digit Security OTP to change Password OR reveal current Password
 router.post('/auth/security-otp/request', authenticate, async (req, res) => {
@@ -1222,7 +1366,7 @@ router.post('/submissions', async (req, res) => {
 });
 
 // Join Us Submissions: Admin GET
-router.get('/submissions', authenticate, async (_req, res) => {
+router.get('/submissions', authenticate, requireVaultAccess, async (_req, res) => {
   try {
     if (isDbConnected()) {
       const items = await Submission.find().sort({ createdAt: -1 }).lean();
@@ -1236,7 +1380,7 @@ router.get('/submissions', authenticate, async (_req, res) => {
 });
 
 // Join Us Submissions: Admin DELETE
-router.delete('/submissions/:id', authenticate, async (req, res) => {
+router.delete('/submissions/:id', authenticate, requireVaultAccess, async (req, res) => {
   try {
     const { id } = req.params;
     if (isDbConnected()) {
@@ -1576,7 +1720,7 @@ router.get('/donations/:receiptNumber/receipt.pdf', async (req, res) => {
 });
 
 // Admin: Verify a Pending Zelle Donation Match & Automatically Email Official 501(c)(3) PDF Receipt
-router.post('/donations/:id/verify-zelle', authenticate, async (req, res) => {
+router.post('/donations/:id/verify-zelle', authenticate, requireVaultAccess, async (req, res) => {
   try {
     const id = String(req.params.id || '').trim();
     let donation = null;
@@ -1648,7 +1792,7 @@ router.post('/donations/:id/verify-zelle', authenticate, async (req, res) => {
 });
 
 // Admin: Reject a Non-Matching Zelle Receipt Request
-router.post('/donations/:id/reject-zelle', authenticate, async (req, res) => {
+router.post('/donations/:id/reject-zelle', authenticate, requireVaultAccess, async (req, res) => {
   try {
     const id = String(req.params.id || '').trim();
     const reason = sanitizePlainText(req.body?.reason || 'Transfer details did not match Vyoma USA Zelle records.', 240);
@@ -1675,7 +1819,7 @@ router.post('/donations/:id/reject-zelle', authenticate, async (req, res) => {
 });
 
 // Admin: List all stored donations & total raised
-router.get('/donations', authenticate, async (_req, res) => {
+router.get('/donations', authenticate, requireVaultAccess, async (_req, res) => {
   try {
     let items = [];
     if (isDbConnected()) {

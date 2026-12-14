@@ -14,7 +14,7 @@ import {
   THEME_FONT_OPTIONS,
   useSiteContent,
 } from '../../context/SiteContentContext';
-import { cmsApi, getAuthToken, setAuthToken } from '../../services/cmsApi';
+import { cmsApi, getAuthToken, getVaultToken, setAuthToken, setVaultToken } from '../../services/cmsApi';
 import { mongoMedia } from '../../utils/constants';
 import '../../styles/admin.css';
 
@@ -822,7 +822,25 @@ export default function AdminPanel() {
   const [revealMsg, setRevealMsg] = useState('');
   const [revealedPassword, setRevealedPassword] = useState('');
   const [sessionMinsLeft, setSessionMinsLeft] = useState(60);
+  // Secondary OTP Vault Gate for Inbox & Receipts + Donations & Invoices
+  const [vaultUnlocked, setVaultUnlocked] = useState(() => Boolean(getVaultToken()));
+  const [vaultOtp, setVaultOtp] = useState('');
+  const [vaultOtpSent, setVaultOtpSent] = useState(false);
+  const [vaultBusy, setVaultBusy] = useState(false);
+  const [vaultMsg, setVaultMsg] = useState('');
+  const [vaultMasked, setVaultMasked] = useState('su****@****usa.org');
   const importRef = useRef(null);
+
+  const lockVault = () => {
+    setVaultToken('');
+    setVaultUnlocked(false);
+    setVaultOtp('');
+    setVaultOtpSent(false);
+    setVaultMsg('');
+    setSubmissions([]);
+    setDonations([]);
+    setMatchingClaims([]);
+  };
 
   // Strict 1-Hour Admin Session Timeout (matches backend 1h JWT expiry + auto-logout)
   useEffect(() => {
@@ -964,10 +982,10 @@ export default function AdminPanel() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    if (activeTab === 'overview' || activeTab === 'inbox') {
+    if (vaultUnlocked && (activeTab === 'overview' || activeTab === 'inbox')) {
       loadInbox();
     }
-    if (activeTab === 'overview' || activeTab === 'donations') {
+    if (vaultUnlocked && (activeTab === 'overview' || activeTab === 'donations')) {
       loadDonations();
       loadMatchingClaims();
     }
@@ -977,7 +995,7 @@ export default function AdminPanel() {
     if (activeTab === 'security') {
       loadSecurityProfile();
     }
-  }, [isAuthenticated, activeTab]);
+  }, [isAuthenticated, activeTab, vaultUnlocked]);
 
   // Lock body scroll when mobile drawer is open
   useEffect(() => {
@@ -2041,24 +2059,123 @@ export default function AdminPanel() {
             </div>
           )}
 
-          {/* ==================== 3. DONATIONS & MATCHING (NEW!) ==================== */}
+          {/* ==================== 3. DONATIONS & MATCHING (VAULT OTP PROTECTED) ==================== */}
           {activeTab === 'donations' && (
+            !vaultUnlocked ? (
+              <div className="as-card" style={{ border: '2px solid #DC2626', background: '#FFF5F5' }}>
+                <div className="as-card__head">
+                  <div>
+                    <span
+                      className="as-pill"
+                      style={{ background: '#FEE2E2', color: '#991B1B', fontWeight: 700, marginBottom: '0.45rem', display: 'inline-block' }}
+                    >
+                      RESTRICTED ACCESS · SECONDARY OTP REQUIRED
+                    </span>
+                    <h2 style={{ color: '#991B1B', margin: '0.15rem 0 0' }}>
+                      Donations &amp; Invoices Vault Locked
+                    </h2>
+                    <p style={{ margin: '0.35rem 0 0', color: '#7F1D1D', fontSize: '0.88rem', lineHeight: 1.5 }}>
+                      For financial privacy, accessing <strong>Donations &amp; Invoices</strong> or{' '}
+                      <strong>Inbox &amp; Receipts</strong> requires a separate 6-digit Security OTP. Requesting a code
+                      immediately sends a <strong>RED Security Alert email</strong> to <strong>{vaultMasked}</strong>{' '}
+                      notifying the support inbox that someone tried to access these records.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="as-inline-btns" style={{ marginTop: '0.85rem' }}>
+                  <button
+                    type="button"
+                    className="as-btn as-btn--danger"
+                    disabled={vaultBusy}
+                    onClick={async () => {
+                      setVaultBusy(true);
+                      setVaultMsg('');
+                      try {
+                        const res = await cmsApi.requestVaultOtp('Donations & Invoices');
+                        setVaultOtpSent(true);
+                        setVaultOtp('');
+                        if (res?.maskedInbox) setVaultMasked(res.maskedInbox);
+                        setVaultMsg(res?.message || `Red Security Alert & 6-digit OTP sent to ${vaultMasked}.`);
+                      } catch (err) {
+                        setVaultMsg(err?.message || 'Could not send Security Alert OTP.');
+                      } finally {
+                        setVaultBusy(false);
+                      }
+                    }}
+                  >
+                    {vaultBusy ? 'Sending Red Alert OTP…' : vaultOtpSent ? 'Resend Red Alert & 6-Digit OTP' : 'Send Red Alert & 6-Digit OTP'}
+                  </button>
+                </div>
+
+                {vaultOtpSent && (
+                  <div className="as-inline-add" style={{ marginTop: '0.9rem' }}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      className="as-input"
+                      placeholder={`Enter 6-digit OTP from the red alert email (${vaultMasked})`}
+                      value={vaultOtp}
+                      onChange={(e) => setVaultOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    />
+                    <button
+                      type="button"
+                      className="as-btn as-btn--primary"
+                      disabled={vaultBusy || vaultOtp.length !== 6}
+                      onClick={async () => {
+                        setVaultBusy(true);
+                        setVaultMsg('');
+                        try {
+                          const res = await cmsApi.verifyVaultOtp(vaultOtp);
+                          if (res?.vaultToken) {
+                            setVaultToken(res.vaultToken);
+                            setVaultUnlocked(true);
+                            setVaultOtp('');
+                            setVaultOtpSent(false);
+                            setVaultMsg('');
+                            flash('Vault unlocked for 30 minutes!');
+                          }
+                        } catch (err) {
+                          setVaultMsg(err?.message || 'Incorrect or expired 6-digit OTP.');
+                        } finally {
+                          setVaultBusy(false);
+                        }
+                      }}
+                    >
+                      {vaultBusy ? 'Verifying…' : 'Verify OTP & Unlock'}
+                    </button>
+                  </div>
+                )}
+
+                {vaultMsg && (
+                  <p style={{ margin: '0.75rem 0 0', fontSize: '0.85rem', fontWeight: 700, color: '#B91C1C' }}>
+                    {vaultMsg}
+                  </p>
+                )}
+              </div>
+            ) : (
             <div className="as-stack">
-              <div className="as-subtabs" role="tablist" aria-label="Donation sections">
-                <button type="button" className={donSub === 'invoices' ? 'is-active' : ''} onClick={() => setDonSub('invoices')}>
-                  1. Stored Invoices ({donations.length})
-                </button>
-                <button type="button" className={donSub === 'claims' ? 'is-active' : ''} onClick={() => setDonSub('claims')}>
-                  2. Matching Claims ({matchingClaims.length})
-                </button>
-                <button type="button" className={donSub === 'channels' ? 'is-active' : ''} onClick={() => setDonSub('channels')}>
-                  3. Channels &amp; Tiers ({(draft.donationTiers || []).length})
-                </button>
-                <button type="button" className={donSub === 'companies' ? 'is-active' : ''} onClick={() => setDonSub('companies')}>
-                  4. Matching Companies ({(draft.matchingCompanies || []).length})
-                </button>
-                <button type="button" className={donSub === 'faqs' ? 'is-active' : ''} onClick={() => setDonSub('faqs')}>
-                  5. Donation FAQs ({(draft.donationFaqs || []).length})
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <div className="as-subtabs" role="tablist" aria-label="Donation sections">
+                  <button type="button" className={donSub === 'invoices' ? 'is-active' : ''} onClick={() => setDonSub('invoices')}>
+                    1. Stored Invoices ({donations.length})
+                  </button>
+                  <button type="button" className={donSub === 'claims' ? 'is-active' : ''} onClick={() => setDonSub('claims')}>
+                    2. Matching Claims ({matchingClaims.length})
+                  </button>
+                  <button type="button" className={donSub === 'channels' ? 'is-active' : ''} onClick={() => setDonSub('channels')}>
+                    3. Channels &amp; Tiers ({(draft.donationTiers || []).length})
+                  </button>
+                  <button type="button" className={donSub === 'companies' ? 'is-active' : ''} onClick={() => setDonSub('companies')}>
+                    4. Matching Companies ({(draft.matchingCompanies || []).length})
+                  </button>
+                  <button type="button" className={donSub === 'faqs' ? 'is-active' : ''} onClick={() => setDonSub('faqs')}>
+                    5. Donation FAQs ({(draft.donationFaqs || []).length})
+                  </button>
+                </div>
+                <button type="button" className="as-btn as-btn--danger" onClick={lockVault}>
+                  Lock Vault
                 </button>
               </div>
 
@@ -2683,6 +2800,7 @@ export default function AdminPanel() {
               </div>
               )}
             </div>
+            )
           )}
 
           {/* ==================== 4. ABOUT & ORGANIZATION ==================== */}
@@ -3853,8 +3971,101 @@ export default function AdminPanel() {
             </div>
           )}
 
-          {/* ==================== 10. INBOX (JOIN US & MATCHING RECEIPTS) ==================== */}
+          {/* ==================== 10. INBOX (VAULT OTP PROTECTED) ==================== */}
           {activeTab === 'inbox' && (
+            !vaultUnlocked ? (
+              <div className="as-card" style={{ border: '2px solid #DC2626', background: '#FFF5F5' }}>
+                <div className="as-card__head">
+                  <div>
+                    <span
+                      className="as-pill"
+                      style={{ background: '#FEE2E2', color: '#991B1B', fontWeight: 700, marginBottom: '0.45rem', display: 'inline-block' }}
+                    >
+                      RESTRICTED ACCESS · SECONDARY OTP REQUIRED
+                    </span>
+                    <h2 style={{ color: '#991B1B', margin: '0.15rem 0 0' }}>
+                      Inbox &amp; Receipts Vault Locked
+                    </h2>
+                    <p style={{ margin: '0.35rem 0 0', color: '#7F1D1D', fontSize: '0.88rem', lineHeight: 1.5 }}>
+                      Accessing <strong>Inbox &amp; Receipts</strong> or <strong>Donations &amp; Invoices</strong> requires
+                      a separate 6-digit Security OTP. Clicking below sends a <strong>RED Security Alert email</strong> to{' '}
+                      <strong>{vaultMasked}</strong> immediately alerting that someone tried to access these records.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="as-inline-btns" style={{ marginTop: '0.85rem' }}>
+                  <button
+                    type="button"
+                    className="as-btn as-btn--danger"
+                    disabled={vaultBusy}
+                    onClick={async () => {
+                      setVaultBusy(true);
+                      setVaultMsg('');
+                      try {
+                        const res = await cmsApi.requestVaultOtp('Inbox & Receipts');
+                        setVaultOtpSent(true);
+                        setVaultOtp('');
+                        if (res?.maskedInbox) setVaultMasked(res.maskedInbox);
+                        setVaultMsg(res?.message || `Red Security Alert & 6-digit OTP sent to ${vaultMasked}.`);
+                      } catch (err) {
+                        setVaultMsg(err?.message || 'Could not send Security Alert OTP.');
+                      } finally {
+                        setVaultBusy(false);
+                      }
+                    }}
+                  >
+                    {vaultBusy ? 'Sending Red Alert OTP…' : vaultOtpSent ? 'Resend Red Alert & 6-Digit OTP' : 'Send Red Alert & 6-Digit OTP'}
+                  </button>
+                </div>
+
+                {vaultOtpSent && (
+                  <div className="as-inline-add" style={{ marginTop: '0.9rem' }}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      className="as-input"
+                      placeholder={`Enter 6-digit OTP from the red alert email (${vaultMasked})`}
+                      value={vaultOtp}
+                      onChange={(e) => setVaultOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    />
+                    <button
+                      type="button"
+                      className="as-btn as-btn--primary"
+                      disabled={vaultBusy || vaultOtp.length !== 6}
+                      onClick={async () => {
+                        setVaultBusy(true);
+                        setVaultMsg('');
+                        try {
+                          const res = await cmsApi.verifyVaultOtp(vaultOtp);
+                          if (res?.vaultToken) {
+                            setVaultToken(res.vaultToken);
+                            setVaultUnlocked(true);
+                            setVaultOtp('');
+                            setVaultOtpSent(false);
+                            setVaultMsg('');
+                            flash('Vault unlocked for 30 minutes!');
+                          }
+                        } catch (err) {
+                          setVaultMsg(err?.message || 'Incorrect or expired 6-digit OTP.');
+                        } finally {
+                          setVaultBusy(false);
+                        }
+                      }}
+                    >
+                      {vaultBusy ? 'Verifying…' : 'Verify OTP & Unlock'}
+                    </button>
+                  </div>
+                )}
+
+                {vaultMsg && (
+                  <p style={{ margin: '0.75rem 0 0', fontSize: '0.85rem', fontWeight: 700, color: '#B91C1C' }}>
+                    {vaultMsg}
+                  </p>
+                )}
+              </div>
+            ) : (
             <div className="as-stack">
               <div className="as-card">
                 <div className="as-card__head">
@@ -3881,6 +4092,9 @@ export default function AdminPanel() {
                     </div>
                     <button type="button" className="as-btn as-btn--soft" onClick={loadInbox}>
                       Refresh
+                    </button>
+                    <button type="button" className="as-btn as-btn--danger" onClick={lockVault}>
+                      Lock Vault
                     </button>
                   </div>
                 </div>
@@ -3935,6 +4149,7 @@ export default function AdminPanel() {
                 )}
               </div>
             </div>
+            )
           )}
 
           {/* ==================== 11. SECURITY & BACKUP ==================== */}

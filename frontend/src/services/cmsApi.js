@@ -10,6 +10,7 @@ const API_BASE =
       : 'http://localhost:5000/api');
 
 const TOKEN_KEY = 'vyoma_usa_jwt_token_v1';
+const VAULT_TOKEN_KEY = 'vyoma_usa_vault_token_v1';
 
 export function getAuthToken() {
   try {
@@ -19,12 +20,33 @@ export function getAuthToken() {
   }
 }
 
+export function getVaultToken() {
+  try {
+    return window.sessionStorage.getItem(VAULT_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setVaultToken(token) {
+  try {
+    if (token) {
+      window.sessionStorage.setItem(VAULT_TOKEN_KEY, token);
+    } else {
+      window.sessionStorage.removeItem(VAULT_TOKEN_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export function setAuthToken(token) {
   try {
     if (token) {
       window.localStorage.setItem(TOKEN_KEY, token);
     } else {
       window.localStorage.removeItem(TOKEN_KEY);
+      setVaultToken('');
     }
   } catch {
     // ignore
@@ -33,12 +55,16 @@ export function setAuthToken(token) {
 
 async function apiRequest(path, options = {}) {
   const token = getAuthToken();
+  const vaultToken = getVaultToken();
   const headers = { ...(options.headers || {}) };
   if (!(options.body instanceof FormData) && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
   if (token) {
     headers.Authorization = `Bearer ${token}`;
+  }
+  if (vaultToken) {
+    headers['X-Vault-Token'] = vaultToken;
   }
 
   const controller = new AbortController();
@@ -106,6 +132,16 @@ export const cmsApi = {
     }),
   revealAdminPasswordWithOtp: (otp) =>
     apiRequest('/auth/security/reveal-password', {
+      method: 'POST',
+      body: JSON.stringify({ otp }),
+    }),
+  requestVaultOtp: (section) =>
+    apiRequest('/auth/vault-otp/request', {
+      method: 'POST',
+      body: JSON.stringify({ section }),
+    }),
+  verifyVaultOtp: (otp) =>
+    apiRequest('/auth/vault-otp/verify', {
       method: 'POST',
       body: JSON.stringify({ otp }),
     }),

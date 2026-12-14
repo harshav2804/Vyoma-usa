@@ -25,6 +25,43 @@ function signAdminToken(username, tokenVersion = currentTokenVersion) {
   );
 }
 
+function signVaultToken(username, tokenVersion = currentTokenVersion) {
+  return jwt.sign(
+    { username, role: 'admin', scope: 'sensitive-vault', tv: Number(tokenVersion) || 1 },
+    getJwtSecret(),
+    { expiresIn: '30m' }
+  );
+}
+
+function requireVaultAccess(req, res, next) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  const vaultToken = String(req.headers['x-vault-token'] || '').trim();
+  if (!vaultToken) {
+    return res.status(403).json({
+      ok: false,
+      vaultRequired: true,
+      message: 'Secondary 6-digit OTP verification is required to access Inbox & Receipts or Donations & Invoices.',
+    });
+  }
+  try {
+    const decoded = jwt.verify(vaultToken, getJwtSecret());
+    if (decoded.role !== 'admin' || decoded.scope !== 'sensitive-vault') {
+      return res.status(403).json({ ok: false, vaultRequired: true, message: 'Invalid vault verification token.' });
+    }
+    if (decoded.tv && Number(decoded.tv) < currentTokenVersion) {
+      return res.status(403).json({ ok: false, vaultRequired: true, message: 'Vault session expired. Verify OTP again.' });
+    }
+    req.vault = decoded;
+    return next();
+  } catch {
+    return res.status(403).json({
+      ok: false,
+      vaultRequired: true,
+      message: 'Vault OTP session expired (30 min). Please request a fresh 6-digit OTP.',
+    });
+  }
+}
+
 function authenticate(req, res, next) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.setHeader('Pragma', 'no-cache');
@@ -49,4 +86,11 @@ function authenticate(req, res, next) {
   }
 }
 
-module.exports = { authenticate, signAdminToken, setActiveTokenVersion, getActiveTokenVersion };
+module.exports = {
+  authenticate,
+  signAdminToken,
+  signVaultToken,
+  requireVaultAccess,
+  setActiveTokenVersion,
+  getActiveTokenVersion,
+};

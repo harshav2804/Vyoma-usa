@@ -5,7 +5,7 @@ const { isEmailConfigured, getDefaultFrom, sendMailSafe } = require('../services
 const { isDbConnected } = require('../config/database');
 const MatchingClaim = require('../models/MatchingClaim');
 const MediaAsset = require('../models/MediaAsset');
-const { authenticate } = require('../middleware/authenticate');
+const { authenticate, requireVaultAccess } = require('../middleware/authenticate');
 const { readLocalStore, writeLocalStore } = require('../utils/localStore');
 const { getClientIp, sanitizePlainText, evaluateSubmissionSpam } = require('../services/spamGuard');
 
@@ -391,7 +391,7 @@ router.post('/matching-claims/confirm/:token', async (req, res) => {
 });
 
 // 5. Admin Protected: List All Matching Claims + Pipeline Totals
-router.get('/admin/matching-claims', authenticate, async (_req, res) => {
+router.get('/admin/matching-claims', authenticate, requireVaultAccess, async (_req, res) => {
   try {
     let items = [];
     if (isDbConnected()) {
@@ -419,7 +419,7 @@ router.get('/admin/matching-claims', authenticate, async (_req, res) => {
 });
 
 // 6. Admin Protected: Update Matching Claim Status / Admin Note
-router.patch('/admin/matching-claims/:id', authenticate, async (req, res) => {
+router.patch('/admin/matching-claims/:id', authenticate, requireVaultAccess, async (req, res) => {
   try {
     const { id } = req.params;
     const updates = {};
@@ -450,7 +450,7 @@ router.patch('/admin/matching-claims/:id', authenticate, async (req, res) => {
 });
 
 // 7. Admin Protected: Resend HR Verification Email
-router.post('/admin/matching-claims/:id/resend-hr', authenticate, async (req, res) => {
+router.post('/admin/matching-claims/:id/resend-hr', authenticate, requireVaultAccess, async (req, res) => {
   try {
     let claim = null;
     if (isDbConnected()) {
@@ -474,7 +474,7 @@ router.post('/admin/matching-claims/:id/resend-hr', authenticate, async (req, re
 });
 
 // 8. Admin Protected: Delete Claim
-router.delete('/admin/matching-claims/:id', authenticate, async (req, res) => {
+router.delete('/admin/matching-claims/:id', authenticate, requireVaultAccess, async (req, res) => {
   try {
     if (isDbConnected()) {
       await MatchingClaim.findByIdAndDelete(req.params.id);
