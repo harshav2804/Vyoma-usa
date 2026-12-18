@@ -310,13 +310,19 @@ export default function MatchingDonations() {
                   <input
                     type="text"
                     className="mwiz-search"
-                    style={{ width: '100%' }}
+                    style={{
+                      width: '100%',
+                      maxWidth: '100%',
+                      flex: '0 0 auto',
+                      height: '46px',
+                      boxSizing: 'border-box',
+                    }}
                     value={customCompany}
                     onChange={(e) => {
                       setSelected(null);
                       setCustomCompany(e.target.value);
                     }}
-                    placeholder="Type your company name (e.g., Amazon, Meta, Deloitte)"
+                    placeholder="Enter company name (e.g., Amazon, Meta, Deloitte)"
                     aria-label="Custom employer name"
                   />
                 </div>
