@@ -19,6 +19,7 @@ const loadDonate = () => import('../pages/public/Donate');
 const loadMatchingDonations = () => import('../pages/public/MatchingDonations');
 const loadMatchingConfirm = () => import('../pages/public/MatchingConfirm');
 const loadAbout = () => import('../pages/public/About');
+const loadPrivacyPolicy = () => import('../pages/public/PrivacyPolicy');
 const loadAdminPanel = () => import('../pages/admin/AdminPanel');
 
 const Gallery = lazy(loadGallery);
@@ -31,6 +32,7 @@ const Donate = lazy(loadDonate);
 const MatchingDonations = lazy(loadMatchingDonations);
 const MatchingConfirm = lazy(loadMatchingConfirm);
 const About = lazy(loadAbout);
+const PrivacyPolicy = lazy(loadPrivacyPolicy);
 const AdminPanel = lazy(loadAdminPanel);
 
 const PREFETCH_MAP = [
@@ -48,6 +50,8 @@ const PREFETCH_MAP = [
   ['/matching-donations', loadMatchingDonations],
   ['/matching-donation', loadMatchingDonations],
   ['/about', loadAbout],
+  ['/privacy-policy', loadPrivacyPolicy],
+  ['/privacy', loadPrivacyPolicy],
 ];
 
 function prefetchRoute(pathname) {
@@ -285,6 +289,8 @@ export default function App() {
                 <MatchingConfirm />
               ) : path === '/about' || path.startsWith('/about/') ? (
                 <About />
+              ) : path === '/privacy-policy' || path === '/privacy' ? (
+                <PrivacyPolicy />
               ) : page ? (
                 <RoutePage page={page} path={path} />
               ) : (
