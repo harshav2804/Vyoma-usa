@@ -44,23 +44,33 @@ export default function Gallery() {
     return map;
   }, [albums]);
 
-  const tabs = useMemo(
-    () => [
-      { id: 'all', label: 'All Moments' },
-      ...albums.map((a) => ({ id: a.id, label: a.label })),
-      { id: 'MIT & Universities', label: 'MIT & Universities' },
-    ],
-    [albums]
-  );
+  // Only show album tabs that actually contain photos, with a count on each
+  const tabs = useMemo(() => {
+    const countFor = (id) =>
+      id === 'MIT & Universities'
+        ? galleryPhotos.filter((p) => p.tag === 'MIT & Universities').length
+        : galleryPhotos.filter((p) => p.album === id).length;
+    return [
+      { id: 'all', label: 'All Moments', count: galleryPhotos.length },
+      ...albums.map((a) => ({ id: a.id, label: a.label, count: countFor(a.id) })),
+      { id: 'MIT & Universities', label: 'MIT & Universities', count: countFor('MIT & Universities') },
+    ].filter((t) => t.id === 'all' || t.count > 0);
+  }, [albums, galleryPhotos]);
 
+  // Show photos in batches so 100+ uploads never create an endless page
+  const PAGE_SIZE = 12;
   const [activeTab, setActiveTab] = useState('all');
   const [lightboxIdx, setLightboxIdx] = useState(null);
+  const [shownCount, setShownCount] = useState(PAGE_SIZE);
 
   const visiblePhotos = galleryPhotos.filter((p) => {
     if (activeTab === 'all') return true;
     if (activeTab === 'MIT & Universities') return p.tag === 'MIT & Universities';
     return p.album === activeTab;
   });
+
+  const shownPhotos = visiblePhotos.slice(0, shownCount);
+  const remaining = Math.max(0, visiblePhotos.length - shownPhotos.length);
 
   const primaryAlbum = albums[0] || { id: 'tour-2024', label: 'USA Tour 2024' };
   const secondaryAlbum = albums[1] || { id: 'tour-2018', label: 'USA Tour 2018' };
@@ -145,37 +155,59 @@ export default function Gallery() {
                 onClick={() => {
                   setActiveTab(tab.id);
                   setLightboxIdx(null);
+                  setShownCount(PAGE_SIZE);
                 }}
               >
-                {tab.label}
+                <span>{tab.label}</span>
+                <span className="lux-gal-tab__count">{tab.count}</span>
               </button>
             ))}
           </div>
 
           <div className="lux-gal-grid">
-            {visiblePhotos.map((photo, idx) => (
-              <BlurReveal key={photo.id || `${photo.src}-${idx}`} delay={(idx % 6) * 55}>
+            {shownPhotos.map((photo, idx) => (
+              <BlurReveal key={photo.id || `${photo.src}-${idx}`} delay={(idx % 4) * 50}>
                 <SpotlightCard
                   as="button"
                   type="button"
                   className="lux-gal-card"
                   onClick={() => setLightboxIdx(idx)}
-                  aria-label={`View full photo: ${photo.title} — ${photo.place}`}
+                  aria-label={`View full photo: ${[photo.title, photo.place].filter(Boolean).join(' — ')}`}
                 >
                   <div className="lux-gal-card__img">
-                    <img src={photo.src} alt={`${photo.title} — ${photo.place}`} loading="lazy" />
+                    <img
+                      src={photo.src}
+                      alt={[photo.title, photo.place].filter(Boolean).join(' — ') || 'Vyoma USA photo'}
+                      loading="lazy"
+                      decoding="async"
+                    />
                     <span className="lux-gal-card__badge">
                       {albumLabelMap[photo.album] || photo.album || 'Vyoma USA'}
                     </span>
                   </div>
-                  <div className="lux-gal-card__cap">
-                    <h3>{photo.title}</h3>
-                    <p>{photo.place}</p>
-                  </div>
+                  {(photo.title || photo.place) && (
+                    <div className="lux-gal-card__cap">
+                      {photo.title && <h3>{photo.title}</h3>}
+                      {photo.place && <p>{photo.place}</p>}
+                    </div>
+                  )}
                 </SpotlightCard>
               </BlurReveal>
             ))}
           </div>
+
+          {visiblePhotos.length === 0 && <p className="vy-empty-note">No photos in this album yet.</p>}
+
+          {remaining > 0 && (
+            <div className="vy-show-more-wrap">
+              <p className="vy-show-more-wrap__status">
+                Showing {shownPhotos.length} of {visiblePhotos.length} photos
+              </p>
+              <button type="button" className="vy-show-more" onClick={() => setShownCount((n) => n + PAGE_SIZE * 2)}>
+                Show {Math.min(remaining, PAGE_SIZE * 2)} more photos
+              </button>
+            </div>
+          )}
 
           {/* Support Callout at Bottom of Gallery */}
           <BlurReveal className="lux-gal-cta">
@@ -233,8 +265,8 @@ export default function Gallery() {
 
             <div className="lux-lightbox__meta">
               <div>
-                <strong>{currentPhoto.title}</strong>
-                <span>{currentPhoto.place}</span>
+                {currentPhoto.title && <strong>{currentPhoto.title}</strong>}
+                {currentPhoto.place && <span>{currentPhoto.place}</span>}
               </div>
               <span className="lux-lightbox__count">
                 {lightboxIdx + 1} / {visiblePhotos.length}

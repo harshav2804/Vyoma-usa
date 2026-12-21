@@ -745,8 +745,10 @@ export default function PayPalDonateBox({ selectedAmount, initialNote = '', fall
               <input
                 type="number"
                 min="1"
+                max="100000"
                 step="1"
                 inputMode="decimal"
+                data-vy-label="Donation amount"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="100"

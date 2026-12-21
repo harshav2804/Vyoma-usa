@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../../components/common/Icon';
 import Logo from '../../components/common/Logo';
 import { cmsApi } from '../../services/cmsApi';
+import { validateFields } from '../../utils/formValidation';
 
 export default function MatchingConfirm() {
   const token = (() => {
@@ -37,7 +38,10 @@ export default function MatchingConfirm() {
       .finally(() => setLoading(false));
   }, [token]);
 
+  const fieldsRef = useRef(null);
+
   const handleDecision = async (decision) => {
+    if (!validateFields(fieldsRef.current)) return;
     if (!hrName.trim()) {
       setError('Please enter your full name before confirming.');
       return;
@@ -148,7 +152,7 @@ export default function MatchingConfirm() {
                   </p>
                 </div>
               ) : (
-                <div style={{ display: 'grid', gap: '0.85rem' }}>
+                <div ref={fieldsRef} style={{ display: 'grid', gap: '0.85rem' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
                     <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.84rem', fontWeight: 700, color: '#0756A6' }}>
                       <span>Approver Full Name (HR / CSR Head) *</span>

@@ -1,0 +1,99 @@
+/* ==========================================================================
+   Inline form validation (see src/utils/formValidation.js)
+   Every mandatory field that is empty or wrong turns red and shows its own
+   message underneath. Applies to all forms site-wide.
+   ========================================================================== */
+
+:root {
+  --vy-field-error: #c62828;
+  --vy-field-error-bg: #fff6f6;
+  --vy-field-error-ring: rgba(198, 40, 40, 0.16);
+}
+
+/* Field label turns red */
+[data-vy-invalid] > span:first-child,
+[data-vy-invalid] > strong:first-child {
+  color: var(--vy-field-error) !important;
+}
+
+/* Red border + soft red background on the control(s) */
+[data-vy-invalid] input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([aria-hidden='true']),
+[data-vy-invalid] select,
+[data-vy-invalid] textarea,
+[data-vy-invalid] .vy-zf-upload {
+  border-color: var(--vy-field-error) !important;
+  background-color: var(--vy-field-error-bg) !important;
+}
+
+[data-vy-invalid] input:not([type='checkbox']):not([type='radio']):focus,
+[data-vy-invalid] select:focus,
+[data-vy-invalid] textarea:focus {
+  outline: none;
+  border-color: var(--vy-field-error) !important;
+  box-shadow: 0 0 0 4px var(--vy-field-error-ring) !important;
+}
+
+[data-vy-invalid] .vy-zf-upload {
+  border-style: dashed;
+}
+
+[data-vy-invalid] input[type='checkbox'],
+[data-vy-invalid] input[type='radio'] {
+  outline: 2px solid var(--vy-field-error);
+  outline-offset: 2px;
+}
+
+/* The message itself, with a small warning icon */
+[data-vy-error]::after {
+  content: attr(data-vy-error);
+  display: block;
+  margin-top: 0.1rem;
+  padding-left: 1.35rem;
+  min-height: 1.05rem;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--vy-field-error);
+  background: no-repeat left 0.08rem / 0.95rem 0.95rem
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%23c62828'/%3E%3Crect x='9' y='4.5' width='2' height='7.5' rx='1' fill='%23fff'/%3E%3Ccircle cx='10' cy='14.6' r='1.25' fill='%23fff'/%3E%3C/svg%3E");
+  animation: vy-field-error-in 0.18s ease-out;
+}
+
+/* Shake once when a field is flagged */
+[data-vy-invalid] {
+  animation: vy-field-shake 0.32s ease-in-out;
+}
+
+@keyframes vy-field-error-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes vy-field-shake {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-vy-invalid],
+  [data-vy-error]::after {
+    animation: none;
+  }
+}
+
+/* Screen-reader-only helpers (error descriptions + live announcements) */
+.vy-sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}

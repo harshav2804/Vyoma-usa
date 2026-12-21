@@ -228,7 +228,13 @@ export default function ZelleReceiptForm({ defaultAmount = 100 }) {
           />
         </label>
 
-        <div className="vy-zf-field vy-zf-field--full">
+        <div
+          className="vy-zf-field vy-zf-field--full"
+          data-vy-required
+          data-vy-filled={form.proofUrl ? 'true' : 'false'}
+          data-vy-label="Zelle payment proof"
+          data-vy-message="Please upload your Zelle payment screenshot or PDF proof."
+        >
           <span>Zelle Payment Screenshot / PDF Proof * (max 5 MB)</span>
           <input
             ref={fileRef}

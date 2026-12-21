@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import Icon from '../../components/common/Icon';
+import PersonPhoto from '../../components/common/PersonPhoto';
 import {
   AuroraBg,
   BlurReveal,
@@ -23,7 +25,10 @@ export default function About() {
   const LINKS = content.links;
   const STATS = content.stats;
   const FOUNDING_MEMBERS = content.foundingMembers;
-  const PATRONS = content.patrons;
+  const PATRONS = Array.isArray(content.patrons) ? content.patrons : [];
+  const [showAllPatrons, setShowAllPatrons] = useState(false);
+  const PATRON_PREVIEW = 12;
+  const visiblePatrons = showAllPatrons ? PATRONS : PATRONS.slice(0, PATRON_PREVIEW);
   const GOVERNANCE_PILLARS = [
     {
       num: '01',
@@ -142,11 +147,11 @@ export default function About() {
 
           <div className="vy-leaders-grid">
             {FOUNDING_MEMBERS.map((member, idx) => (
-              <BlurReveal key={member.name} delay={idx * 90} className="vy-don-steps__cell">
+              <BlurReveal key={member.id || `${member.name}-${idx}`} delay={Math.min(idx, 7) * 70} className="vy-don-steps__cell">
                 <StarBorderCard className="vy-path-star">
                   <SpotlightCard className="vy-leader-card">
                     <div className="vy-leader-card__img">
-                      <img src={member.photo} alt={member.name} loading="lazy" />
+                      <PersonPhoto src={member.photo} name={member.name} loading="lazy" />
                       <span className="vy-leader-card__role">{member.role}</span>
                     </div>
                     <div className="vy-leader-card__body">
@@ -165,13 +170,23 @@ export default function About() {
               <span>Our Patrons</span>
             </p>
             <div className="vy-about-patrons__row">
-              {PATRONS.map((p) => (
-                <div className="vy-patron-pill" key={p.name}>
-                  <img src={p.photo} alt={p.name} loading="lazy" />
+              {visiblePatrons.map((p, idx) => (
+                <div className="vy-patron-pill" key={p.id || `${p.name}-${idx}`}>
+                  <PersonPhoto src={p.photo} name={p.name} loading="lazy" />
                   <span>{p.name}</span>
                 </div>
               ))}
             </div>
+            {PATRONS.length > PATRON_PREVIEW && (
+              <button
+                type="button"
+                className="vy-show-more"
+                aria-expanded={showAllPatrons}
+                onClick={() => setShowAllPatrons((v) => !v)}
+              >
+                {showAllPatrons ? 'Show fewer patrons' : `Show all ${PATRONS.length} patrons`}
+              </button>
+            )}
           </div>
         </div>
       </section>

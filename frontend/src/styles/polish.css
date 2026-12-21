@@ -1,0 +1,707 @@
+/* ==========================================================================
+   Vyoma USA — Layout Polish Layer (loaded last)
+   --------------------------------------------------------------------------
+   1. One consistent vertical-spacing scale for every page section
+   2. Grids that stay compact when the admin adds many people / photos
+   3. Photo fallbacks, "Show more" buttons, event popup trimming
+   4. Admin panel: compact media libraries and tighter mobile spacing
+   Rules use `html body` (and !important only for padding / properties that
+   earlier layers already force with !important) so this file wins over the
+   older stylesheets, including the lazily-loaded page CSS.
+   ========================================================================== */
+
+:root {
+  /* ~32px phones → ~44px tablets → 56px desktop (was 36–56 / 44–56 / 69–86) */
+  --vy-sec: clamp(2rem, 1.25rem + 2.4vw, 3.5rem);
+  --vy-sec-half: calc(var(--vy-sec) * 0.5);
+  --vy-hero-top: clamp(2.25rem, 1.6rem + 2vw, 3.25rem);
+  --vy-hero-bottom: clamp(2rem, 1.4rem + 1.8vw, 3rem);
+  --section-y: var(--vy-sec);
+}
+
+/* --------------------------------------------------------------------------
+   1. Section spacing
+   -------------------------------------------------------------------------- */
+html body :is(
+    .section,
+    .ev-section,
+    .dn-section,
+    .vy-about-mission,
+    .vy-about-leaders,
+    .vy-about-gov,
+    .vy-join-paths,
+    .vy-join-studio,
+    .noir-cinema
+  ) {
+  padding-top: var(--vy-sec) !important;
+  padding-bottom: var(--vy-sec) !important;
+}
+
+/* Sections designed to stack with a neighbour keep a half gap on the shared side */
+html body :is(.lux-work-areas, .lux-work-portals, .noir-bento-sec, .noir-spotlight) {
+  padding-top: var(--vy-sec) !important;
+  padding-bottom: var(--vy-sec-half) !important;
+}
+
+html body :is(.lux-work-pillars, .noir-archive, .noir-suites-sec) {
+  padding-top: var(--vy-sec-half) !important;
+  padding-bottom: var(--vy-sec) !important;
+}
+
+html body .noir-dir-sec {
+  padding-top: var(--vy-sec-half) !important;
+  padding-bottom: var(--vy-sec) !important;
+}
+
+html body .vy-about-cta {
+  padding-top: 0 !important;
+  padding-bottom: var(--vy-sec) !important;
+}
+
+/* Inner-page heroes */
+html body :is(.vy-join-hero, .noir-test-hero, .noir-apps-hero, .lux-gal-hero) {
+  padding-top: var(--vy-hero-top) !important;
+  padding-bottom: var(--vy-hero-bottom) !important;
+}
+
+/* Heading → content gaps were up to 3rem; keep them proportional */
+html body .lux-founders__grid {
+  margin-top: clamp(1.25rem, 0.8rem + 1.5vw, 2rem);
+}
+
+/* --------------------------------------------------------------------------
+   content-visibility: keep the off-screen paint saving, but reserve a
+   realistic height (and remember the real one) so the scrollbar doesn't
+   jump and #anchor links land in the right place.
+   -------------------------------------------------------------------------- */
+html body :is(.ev-band, .lux-work, .lux-wisdom, .lux-patrons, .lux-founders, .lux-give, .lux-footer, .lux-band, .lux-init, .lux-sanctuary, .dn-section) {
+  contain-intrinsic-size: auto 900px;
+}
+
+/* --------------------------------------------------------------------------
+   2a. Photo fallback (patrons / supporters / founding members with no photo)
+   -------------------------------------------------------------------------- */
+.vy-person-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  background: linear-gradient(145deg, #0756a6 0%, #2389d1 100%);
+  color: #ffffff;
+  font-family: 'Source Sans 3', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  user-select: none;
+}
+
+.vy-person-fallback > span {
+  font-size: 1rem;
+}
+
+:is(.lux-patron-card__avatar, .lux-supporter-card__img) .vy-person-fallback {
+  border-radius: 50%;
+  container-type: inline-size;
+}
+
+:is(.lux-founder-card__photo, .vy-leader-card__img) .vy-person-fallback {
+  aspect-ratio: auto;
+  container-type: inline-size;
+}
+
+:is(.lux-founder-card__photo, .vy-leader-card__img) .vy-person-fallback > span {
+  font-size: clamp(2rem, 22cqi, 4.5rem);
+  opacity: 0.92;
+}
+
+.vy-patron-pill .vy-person-fallback {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+}
+
+.vy-patron-pill .vy-person-fallback > span {
+  font-size: 0.8rem;
+}
+
+.lux-dir-person .vy-person-fallback {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+}
+
+.lux-dir-person .vy-person-fallback > span {
+  font-size: 1.1rem;
+}
+
+.lux-supporter-card__img .vy-person-fallback > span {
+  font-size: 1rem;
+}
+
+.lux-patron-card__avatar .vy-person-fallback > span {
+  font-size: 1.6rem;
+}
+
+/* --------------------------------------------------------------------------
+   2b. Founding members — Home page (dark section)
+   >1100px: 4 per row · 768–1100px: 3 per row · 641–767px: 2 per row
+   ≤640px: the compact horizontal cards from mobile.css (1 per row, ~130px each)
+   (mobile.css forces 1 column with !important up to 768px, hence !important here)
+   -------------------------------------------------------------------------- */
+html body .lux-founders__grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  max-width: 76rem !important;
+  gap: clamp(0.75rem, 0.4rem + 1.2vw, 1.5rem) !important;
+}
+
+@media (max-width: 1100px) {
+  html body .lux-founders__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    max-width: 100% !important;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 767px) {
+  html body .lux-founders__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  html body .lux-founders__grid {
+    grid-template-columns: 1fr !important;
+    max-width: 26rem !important;
+    gap: 0.7rem !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2c. Founding members & patrons — About page
+   -------------------------------------------------------------------------- */
+html body .vy-leaders-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.75rem, 0.4rem + 1.2vw, 1.25rem);
+}
+
+@media (max-width: 1100px) {
+  html body .vy-leaders-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  html body .vy-leaders-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  html body .vy-leader-card__img {
+    aspect-ratio: 1 / 1;
+  }
+
+  html body .vy-leader-card__role {
+    display: none;
+  }
+
+  html body .vy-leader-card__body {
+    padding: 0.7rem 0.6rem 0.85rem;
+  }
+
+  html body .vy-leader-card__body h3 {
+    font-size: 0.98rem;
+    line-height: 1.25;
+  }
+
+  html body .vy-leader-card__body p {
+    font-size: 0.66rem;
+    letter-spacing: 0.04em;
+    line-height: 1.35;
+  }
+}
+
+html body .vy-leader-card__body h3,
+html body .lux-founder-card__body h3 {
+  overflow-wrap: anywhere;
+}
+
+/* Role pill: never wider than the photo, max 2 lines */
+html body :is(.vy-leader-card__role, .lux-founder-card__role-pill) {
+  max-width: calc(100% - 1.7rem);
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.3;
+}
+
+@media (max-width: 760px) {
+  html body :is(.vy-leader-card__role, .lux-founder-card__role-pill) {
+    display: none;
+  }
+}
+
+/* Patron pills: tidy grid instead of one tall column on phones */
+@media (max-width: 760px) {
+  html body .vy-about-patrons__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  html body .vy-patron-pill {
+    display: flex;
+    min-width: 0;
+    padding: 0.35rem 0.6rem 0.35rem 0.35rem;
+    gap: 0.5rem;
+  }
+
+  html body .vy-patron-pill img {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+  }
+
+  html body .vy-patron-pill .vy-person-fallback {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+  }
+
+  html body .vy-patron-pill > span:last-child {
+    font-size: 0.78rem;
+    line-height: 1.25;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2d. Show-more button (Gallery, Testimonials, About patrons)
+   -------------------------------------------------------------------------- */
+.vy-show-more-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  margin: clamp(1.25rem, 1rem + 1vw, 2rem) auto 0;
+  text-align: center;
+}
+
+.vy-show-more-wrap__status {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #4a6585;
+}
+
+.vy-show-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.65rem 1.5rem;
+  border-radius: 999px;
+  border: 1.5px solid rgba(7, 86, 166, 0.35);
+  background: #ffffff;
+  color: #0756a6;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.vy-show-more:hover,
+.vy-show-more:focus-visible {
+  background: #0756a6;
+  border-color: #0756a6;
+  color: #ffffff;
+}
+
+.vy-about-patrons .vy-show-more {
+  display: flex;
+  margin: 1rem auto 0;
+}
+
+.vy-empty-note {
+  margin: 1.5rem 0 0;
+  text-align: center;
+  color: #4a6585;
+}
+
+/* --------------------------------------------------------------------------
+   2e. Gallery
+   -------------------------------------------------------------------------- */
+html body .lux-gal-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.6rem, 0.3rem + 1vw, 1.25rem);
+}
+
+@media (max-width: 1100px) {
+  html body .lux-gal-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  html body .lux-gal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  html body .lux-gal-card__img {
+    aspect-ratio: 4 / 3;
+  }
+
+  html body .lux-gal-card__badge {
+    display: none;
+  }
+
+  html body .lux-gal-card__cap {
+    min-height: 0;
+    padding: 0.55rem 0.65rem 0.7rem;
+  }
+
+  html body .lux-gal-card__cap h3 {
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+
+  html body .lux-gal-card__cap p {
+    font-size: 0.7rem;
+    margin-top: 0.15rem;
+  }
+}
+
+html body .lux-gal-card__cap {
+  min-height: 0;
+}
+
+html body .lux-gal-card__cap h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Album badge on the photo: one line max */
+html body .lux-gal-card__badge {
+  max-width: calc(100% - 1.5rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Album tabs: one swipeable row on phones instead of 5 wrapped rows */
+.lux-gal-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.lux-gal-tab__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  padding: 0 0.4em;
+  height: 1.6em;
+  border-radius: 999px;
+  background: rgba(7, 86, 166, 0.1);
+  font-size: 0.72em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lux-gal-tab.is-active .lux-gal-tab__count {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+@media (max-width: 760px) {
+  html body .lux-gal-tabs {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    margin-left: calc(-1 * var(--gutter, 1rem));
+    margin-right: calc(-1 * var(--gutter, 1rem));
+    padding: 0.25rem var(--gutter, 1rem) 0.5rem;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 0.9rem, #000 calc(100% - 1.4rem), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 0.9rem, #000 calc(100% - 1.4rem), transparent 100%);
+  }
+
+  html body .lux-gal-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  html body .lux-gal-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+}
+
+/* Hero stat tiles: a long album name never makes a 4-line tile */
+html body .lux-crs-summary span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   2f. Testimonials
+   -------------------------------------------------------------------------- */
+html body .noir-archive__grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.6rem, 0.3rem + 1vw, 1.25rem);
+}
+
+@media (max-width: 1100px) {
+  html body .noir-archive__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  html body .noir-archive__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  html body .noir-frame-card__foot {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.3rem 0.4rem;
+    padding: 0.55rem 0.6rem 0.65rem;
+  }
+
+  html body .noir-frame-card__cat {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  html body .noir-frame-card__title {
+    font-size: 0.78rem;
+  }
+
+  html body .noir-frame-card__cat {
+    font-size: 0.6rem;
+  }
+}
+
+html body .noir-frame-card__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Thumbnail picker: one horizontally scrolling row (was up to 10 rows of thumbs) */
+html body .noir-spotlight__strip {
+  display: flex;
+  grid-template-columns: none;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding-bottom: 0.4rem;
+  scrollbar-width: thin;
+}
+
+html body .noir-spotlight__strip .noir-thumb {
+  flex: 0 0 clamp(64px, 14vw, 96px);
+  scroll-snap-align: start;
+}
+
+/* --------------------------------------------------------------------------
+   2g. Courses — shorter decorative banner on phones
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  html body .lux-crs-card__media {
+    aspect-ratio: 2 / 1 !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2h. Events — cards and popup with long admin text
+   -------------------------------------------------------------------------- */
+html body .ev-card .ev-meta-pill {
+  max-width: 100%;
+  min-width: 0;
+}
+
+html body .ev-card .ev-meta-pill > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html body .ev-card__title {
+  overflow-wrap: anywhere;
+}
+
+/* Popup: long descriptions collapse to 5 lines with "Read full details" */
+html body .ev-modal__desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+}
+
+html body .ev-modal__desc.is-expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.ev-modal__more {
+  justify-self: start;
+  margin: -0.35rem 0 0.1rem;
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: #0756a6;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+html body .ev-modal__title {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Many events → dots wrap neatly instead of overflowing */
+html body .ev-modal__dots {
+  flex-wrap: wrap;
+  max-width: 60%;
+  row-gap: 0.35rem;
+}
+
+/* --------------------------------------------------------------------------
+   3. Admin panel
+   -------------------------------------------------------------------------- */
+html body .as-media-grid {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+html body .as-media-card img {
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
+
+@media (max-width: 640px) {
+  html body .as-media-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  html body .as-media-card {
+    padding: 0.5rem;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  html body .as-media-card .as-input,
+  html body .as-media-card select {
+    min-width: 0;
+    width: 100%;
+    font-size: 0.8rem;
+    padding: 0.45rem 0.55rem;
+  }
+
+  html body .as-media-card .as-btn {
+    font-size: 0.75rem;
+    padding: 0.45rem 0.5rem;
+  }
+}
+
+.as-show-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  font-size: 0.85rem;
+  color: #4a6585;
+}
+
+/* --------------------------------------------------------------------------
+   2i. Tablet widths (641–959px): 2-up card grids instead of one tall column
+   -------------------------------------------------------------------------- */
+@media (min-width: 641px) and (max-width: 959px) {
+  html body :is(.lux-init__grid, .lux-community__grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Courses: 3 per row from 960px (was 2 up to ~1100px) */
+@media (min-width: 960px) {
+  html body .lux-crs-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(1rem, 0.5rem + 1vw, 1.5rem);
+  }
+}
+
+/* Founding member cards: equal heights within each row */
+@media (min-width: 641px) {
+  html body .lux-founders__grid > *,
+  html body .lux-founders__grid .lux-founder-tilt,
+  html body .lux-founders__grid .lux-founder-star,
+  html body .lux-founders__grid .lux-founder-star > .rb-star-border__content,
+  html body .lux-founders__grid .lux-founder-card {
+    height: 100%;
+  }
+}
+
+/* Event popup on short screens (small phones, landscape): keep the CTA in view */
+@media (max-height: 720px) {
+  html body .ev-modal__media {
+    height: 104px;
+  }
+
+  html body .ev-modal__desc {
+    -webkit-line-clamp: 3;
+  }
+
+  html body .ev-modal__title {
+    -webkit-line-clamp: 3;
+    font-size: 1.2rem;
+  }
+
+  html body .ev-modal__body {
+    gap: 0.5rem;
+    padding-top: 0.85rem;
+    padding-bottom: 0.85rem;
+  }
+
+  html body .ev-modal__foot .ev-btn {
+    min-height: 40px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+}
+
+.as-muted {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: #4a6585;
+}

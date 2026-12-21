@@ -19,7 +19,11 @@ import { useSiteContent } from '../../context/SiteContentContext';
 export default function Testimonials() {
   const { content, liveStats } = useSiteContent();
   const FEATURED_VIDEO = content.featuredVideo;
-  const TESTIMONIALS = content.testimonials;
+  const TESTIMONIALS = Array.isArray(content.testimonials) ? content.testimonials : [];
+  const ARCHIVE_PAGE = 12;
+  const [archiveCount, setArchiveCount] = useState(ARCHIVE_PAGE);
+  const archiveItems = TESTIMONIALS.slice(0, archiveCount);
+  const archiveRemaining = Math.max(0, TESTIMONIALS.length - archiveItems.length);
   const LINKS = content.links;
   const ORG = content.org;
   const [featuredIdx, setFeaturedIdx] = useState(0);
@@ -203,7 +207,7 @@ export default function Testimonials() {
             <div className="noir-spotlight__strip" role="tablist" aria-label="Select testimonial">
               {TESTIMONIALS.map((item, idx) => (
                 <button
-                  key={item.id}
+                  key={item.id ?? idx}
                   type="button"
                   role="tab"
                   aria-selected={featuredIdx === idx}
@@ -231,8 +235,8 @@ export default function Testimonials() {
           </div>
 
           <div className="noir-archive__grid">
-            {TESTIMONIALS.map((item, idx) => (
-              <BlurReveal key={item.id} delay={(idx % 3) * 85} className="noir-archive__cell">
+            {archiveItems.map((item, idx) => (
+              <BlurReveal key={item.id ?? idx} delay={(idx % 4) * 60} className="noir-archive__cell">
                 <SpotlightCard
                   as="button"
                   type="button"
@@ -261,6 +265,21 @@ export default function Testimonials() {
               </BlurReveal>
             ))}
           </div>
+
+          {archiveRemaining > 0 && (
+            <div className="vy-show-more-wrap">
+              <p className="vy-show-more-wrap__status">
+                Showing {archiveItems.length} of {TESTIMONIALS.length} reflections
+              </p>
+              <button
+                type="button"
+                className="vy-show-more"
+                onClick={() => setArchiveCount((n) => n + ARCHIVE_PAGE * 2)}
+              >
+                Show {Math.min(archiveRemaining, ARCHIVE_PAGE * 2)} more
+              </button>
+            </div>
+          )}
         </div>
       </section>
 

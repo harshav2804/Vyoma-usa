@@ -722,6 +722,8 @@ export default function MatchingDonations() {
                           type="file"
                           accept="image/*,application/pdf"
                           required={!claimExtra.proofUrl}
+                          data-vy-label="Confirmation screenshot or PDF receipt"
+                          data-vy-message="Please upload your confirmation screenshot or PDF receipt."
                           onChange={handleProofFile}
                           disabled={uploadingProof}
                           style={{ padding: '0.45rem', background: '#FFFFFF' }}

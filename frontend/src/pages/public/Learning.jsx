@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Button from '../../components/common/Button';
 import Icon from '../../components/common/Icon';
 import {
@@ -42,8 +42,24 @@ export default function Learning() {
   const [subject, setSubject] = useState('All');
   const [language, setLanguage] = useState('All');
   const [status, setStatus] = useState('All');
-  const [pageSize, setPageSize] = useState(24);
+  const [pageSize, setPageSize] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 700 ? 12 : 24
+  );
   const [page, setPage] = useState(1);
+  const listTopRef = useRef(null);
+  const firstPageRender = useRef(true);
+
+  // When moving between pages, bring the visitor back to the top of the list
+  useEffect(() => {
+    if (firstPageRender.current) {
+      firstPageRender.current = false;
+      return;
+    }
+    const el = listTopRef.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + window.scrollY - 96;
+    if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
+  }, [page]);
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
   const [expandedSl, setExpandedSl] = useState(null);
   const [brokenImgs, setBrokenImgs] = useState({});
@@ -148,7 +164,7 @@ export default function Learning() {
       </section>
 
       {/* Interactive Filter Toolbar + Luxury Data Table */}
-      <section className="lux-crs-body section" aria-label="Courses directory table">
+      <section ref={listTopRef} className="lux-crs-body section" aria-label="Courses directory table">
         <div className="container">
           <BlurReveal className="lux-crs-toolbar">
             <div className="lux-crs-search">
@@ -218,6 +234,7 @@ export default function Learning() {
                 }}
                 aria-label="Rows per page"
               >
+                <option value={12}>12 per page</option>
                 <option value={24}>24 per page</option>
                 <option value={48}>48 per page</option>
                 <option value={96}>96 per page</option>

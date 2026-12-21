@@ -732,6 +732,11 @@ export default function AdminPanel() {
 
   // EXPLICIT DRAFT STATE — nothing updates the live website until Save & Publish is clicked!
   const [draft, setDraft] = useState(() => cloneContent(content));
+  // Admin media libraries render in batches so 100+ photos stay fast and compact
+  const ADMIN_MEDIA_PAGE = 24;
+  const [mediaLimit, setMediaLimit] = useState({ gallery: ADMIN_MEDIA_PAGE, testimonials: ADMIN_MEDIA_PAGE });
+  const showMoreMedia = (key) =>
+    setMediaLimit((m) => ({ ...m, [key]: (m[key] || ADMIN_MEDIA_PAGE) + ADMIN_MEDIA_PAGE * 2 }));
   const [dirty, setDirty] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
@@ -1106,19 +1111,20 @@ export default function AdminPanel() {
     return [...base, ...extras];
   }, [draft.galleryAlbums, draft.gallery]);
 
-  const filteredCourses = useMemo(() => {
+  // All matching courses (no silent cap); the list below renders them in batches
+  const [courseLimit, setCourseLimit] = useState(20);
+  const matchingCourses = useMemo(() => {
     const q = courseSearch.trim().toLowerCase();
     const list = draft.courses || [];
-    if (!q) return list.slice(0, 40);
-    return list
-      .filter(
-        (c) =>
-          (c.name || '').toLowerCase().includes(q) ||
-          (c.subject || '').toLowerCase().includes(q) ||
-          (c.tutors || '').toLowerCase().includes(q)
-      )
-      .slice(0, 60);
+    if (!q) return list;
+    return list.filter(
+      (c) =>
+        (c.name || '').toLowerCase().includes(q) ||
+        (c.subject || '').toLowerCase().includes(q) ||
+        (c.tutors || '').toLowerCase().includes(q)
+    );
   }, [draft.courses, courseSearch]);
+  const filteredCourses = useMemo(() => matchingCourses.slice(0, courseLimit), [matchingCourses, courseLimit]);
 
   const filteredInbox = useMemo(() => {
     if (inboxFilter === 'matching') {
@@ -3052,7 +3058,10 @@ export default function AdminPanel() {
                     className="as-input as-search-box"
                     placeholder="Search courses by name, subject, or tutor…"
                     value={courseSearch}
-                    onChange={(e) => setCourseSearch(e.target.value)}
+                    onChange={(e) => {
+                      setCourseSearch(e.target.value);
+                      setCourseLimit(20);
+                    }}
                   />
                 </div>
                 <div className="as-list">
@@ -3173,6 +3182,22 @@ export default function AdminPanel() {
                     );
                   })}
                 </div>
+                {matchingCourses.length > filteredCourses.length && (
+                  <div className="as-show-more">
+                    <span>
+                      Showing {filteredCourses.length} of {matchingCourses.length} courses
+                    </span>
+                    <button type="button" className="as-btn as-btn--ghost" onClick={() => setCourseLimit((n) => n + 40)}>
+                      Show more
+                    </button>
+                    <button type="button" className="as-btn as-btn--ghost" onClick={() => setCourseLimit(Infinity)}>
+                      Show all
+                    </button>
+                  </div>
+                )}
+                {courseSearch.trim() && matchingCourses.length === 0 && (
+                  <p className="as-muted">No courses match “{courseSearch.trim()}”.</p>
+                )}
               </div>
             </div>
           )}
@@ -3323,7 +3348,7 @@ export default function AdminPanel() {
               <div className="as-card">
                 <h2>All Gallery Photos ({(draft.gallery || []).length})</h2>
                 <div className="as-media-grid">
-                  {(draft.gallery || []).map((photo, idx) => (
+                  {(draft.gallery || []).slice(0, mediaLimit.gallery).map((photo, idx) => (
                     <div className="as-media-card" key={photo.id || `${photo.src}-${idx}`}>
                       <img src={photo.src} alt={photo.title} />
                       <input
@@ -3369,6 +3394,23 @@ export default function AdminPanel() {
                     </div>
                   ))}
                 </div>
+                {(draft.gallery || []).length > mediaLimit.gallery && (
+                  <div className="as-show-more">
+                    <span>
+                      Showing {mediaLimit.gallery} of {(draft.gallery || []).length}
+                    </span>
+                    <button type="button" className="as-btn as-btn--ghost" onClick={() => showMoreMedia('gallery')}>
+                      Show more
+                    </button>
+                    <button
+                      type="button"
+                      className="as-btn as-btn--ghost"
+                      onClick={() => setMediaLimit((m) => ({ ...m, gallery: Infinity }))}
+                    >
+                      Show all
+                    </button>
+                  </div>
+                )}
               </div>
               </>
               )}
@@ -3443,6 +3485,7 @@ export default function AdminPanel() {
                         flash('Upload a testimonial image first.');
                         return;
                       }
+                      setMediaLimit((m) => ({ ...m, testimonials: Infinity }));
                       patchDraft('testimonials', (list) => [
                         ...list,
                         {
@@ -3464,7 +3507,7 @@ export default function AdminPanel() {
               <div className="as-card">
                 <h2>All Testimonials ({(draft.testimonials || []).length})</h2>
                 <div className="as-media-grid">
-                  {(draft.testimonials || []).map((item, idx) => (
+                  {(draft.testimonials || []).slice(0, mediaLimit.testimonials).map((item, idx) => (
                     <div className="as-media-card" key={item.id || idx}>
                       <img src={item.src} alt={item.title} />
                       <input
@@ -3497,6 +3540,23 @@ export default function AdminPanel() {
                     </div>
                   ))}
                 </div>
+                {(draft.testimonials || []).length > mediaLimit.testimonials && (
+                  <div className="as-show-more">
+                    <span>
+                      Showing {mediaLimit.testimonials} of {(draft.testimonials || []).length}
+                    </span>
+                    <button type="button" className="as-btn as-btn--ghost" onClick={() => showMoreMedia('testimonials')}>
+                      Show more
+                    </button>
+                    <button
+                      type="button"
+                      className="as-btn as-btn--ghost"
+                      onClick={() => setMediaLimit((m) => ({ ...m, testimonials: Infinity }))}
+                    >
+                      Show all
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

@@ -4,6 +4,7 @@ import Icon from '../../components/common/Icon';
 import Hero from '../../components/public/Hero';
 import HomeEventsShowcase from '../../components/public/HomeEventsShowcase';
 import SmartImage from '../../components/common/SmartImage';
+import PersonPhoto from '../../components/common/PersonPhoto';
 import {
   BlurReveal,
   CountUpNumber,
@@ -553,7 +554,7 @@ function PatronsAndSupporters() {
                 <StarBorderCard className="lux-patron-star">
                   <SpotlightCard className="lux-patron-card">
                     <div className="lux-patron-card__avatar">
-                      <img src={person.photo} alt={person.name} width={140} height={140} loading="lazy" decoding="async" />
+                      <PersonPhoto src={person.photo} name={person.name} width={140} height={140} loading="lazy" decoding="async" />
                       <span className="lux-patron-card__ring" aria-hidden="true" />
                     </div>
                     <span className="lux-patron-card__badge">Patron</span>
@@ -583,7 +584,7 @@ function PatronsAndSupporters() {
             {rowOne.map((person, idx) => (
               <SpotlightCard className="lux-supporter-card" key={person.id || `${person.name}-${idx}`}>
                 <div className="lux-supporter-card__img">
-                  <img src={person.photo} alt={person.name} width={72} height={72} loading="lazy" decoding="async" />
+                  <PersonPhoto src={person.photo} name={person.name} width={72} height={72} loading="lazy" decoding="async" />
                 </div>
                 <div className="lux-supporter-card__info">
                   <span className="lux-supporter-card__tag">Supporter</span>
@@ -597,7 +598,7 @@ function PatronsAndSupporters() {
             {rowTwo.map((person, idx) => (
               <SpotlightCard className="lux-supporter-card" key={person.id || `${person.name}-r2-${idx}`}>
                 <div className="lux-supporter-card__img">
-                  <img src={person.photo} alt={person.name} width={72} height={72} loading="lazy" decoding="async" />
+                  <PersonPhoto src={person.photo} name={person.name} width={72} height={72} loading="lazy" decoding="async" />
                 </div>
                 <div className="lux-supporter-card__info">
                   <span className="lux-supporter-card__tag">Supporter</span>
@@ -645,11 +646,7 @@ function PatronsAndSupporters() {
             <div className="lux-dir-modal__grid">
               {filteredModalList.map((p, idx) => (
                 <div className="lux-dir-person" key={p.id || `${p.name}-${idx}`}>
-                  {p.photo ? (
-                    <img src={p.photo} alt={p.name} width={64} height={64} loading="lazy" decoding="async" />
-                  ) : (
-                    <span className="lux-dir-person__init">{(p.name || 'V').slice(0, 2).toUpperCase()}</span>
-                  )}
+                  <PersonPhoto src={p.photo} name={p.name} width={64} height={64} loading="lazy" decoding="async" />
                   <strong>{p.name}</strong>
                 </div>
               ))}
@@ -684,12 +681,12 @@ function FoundingMembers() {
 
         <div className="lux-founders__grid">
           {FOUNDING_MEMBERS.map((member, idx) => (
-            <BlurReveal key={member.name} delay={idx * 100}>
+            <BlurReveal key={member.id || `${member.name}-${idx}`} delay={Math.min(idx, 7) * 80}>
               <TiltedFrame maxTilt={5} className="lux-founder-tilt">
                 <StarBorderCard className="lux-founder-star">
                   <SpotlightCard className="lux-founder-card">
                     <div className="lux-founder-card__photo">
-                      <img src={member.photo} alt={member.name} width={360} height={360} loading="lazy" decoding="async" />
+                      <PersonPhoto src={member.photo} name={member.name} width={360} height={360} loading="lazy" decoding="async" />
                       <span className="lux-founder-card__fade" aria-hidden="true" />
                       <span className="lux-founder-card__role-pill">{member.role}</span>
                     </div>

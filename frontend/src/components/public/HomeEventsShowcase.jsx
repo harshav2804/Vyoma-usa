@@ -34,6 +34,12 @@ export default function HomeEventsShowcase() {
   const [popupOpen, setPopupOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [popupIdx, setPopupIdx] = useState(0);
+  const [descExpanded, setDescExpanded] = useState(false);
+
+  // Collapse a long description again whenever the visitor switches events
+  useEffect(() => {
+    setDescExpanded(false);
+  }, [popupIdx]);
 
   // Sync slider Back/Next button states on scroll & resize
   useEffect(() => {
@@ -348,7 +354,21 @@ export default function HomeEventsShowcase() {
                   )}
 
                   {activePopupEvent.description && (
-                    <p className="ev-modal__desc">{activePopupEvent.description}</p>
+                    <>
+                      <p className={`ev-modal__desc${descExpanded ? ' is-expanded' : ''}`}>
+                        {activePopupEvent.description}
+                      </p>
+                      {String(activePopupEvent.description).length > 220 && (
+                        <button
+                          type="button"
+                          className="ev-modal__more"
+                          aria-expanded={descExpanded}
+                          onClick={() => setDescExpanded((v) => !v)}
+                        >
+                          {descExpanded ? 'Show less' : 'Read full details'}
+                        </button>
+                      )}
+                    </>
                   )}
 
                   <div className="ev-modal__foot">
