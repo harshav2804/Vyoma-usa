@@ -9,12 +9,13 @@ import {
   SplitText,
   SpotlightCard,
 } from '../../components/common/MotionBits';
+import { withImage } from '../../utils/contentGuards';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { LINKS, ORG } from '../../utils/constants';
 
 export default function Gallery() {
   const { content } = useSiteContent();
-  const galleryPhotos = content.gallery || [];
+  const galleryPhotos = withImage(content.gallery);
 
   const albums = useMemo(() => {
     const base =

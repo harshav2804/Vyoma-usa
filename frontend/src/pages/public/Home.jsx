@@ -5,6 +5,7 @@ import Hero from '../../components/public/Hero';
 import HomeEventsShowcase from '../../components/public/HomeEventsShowcase';
 import SmartImage from '../../components/common/SmartImage';
 import PersonPhoto from '../../components/common/PersonPhoto';
+import { withName } from '../../utils/contentGuards';
 import {
   BlurReveal,
   CountUpNumber,
@@ -454,15 +455,19 @@ function Community() {
 
 function PatronsAndSupporters() {
   const { content } = useSiteContent();
-  const PATRONS = content.patrons || [];
-  const SUPPORTERS = content.supporters || [];
+  const PATRONS = withName(content.patrons);
+  const SUPPORTERS = withName(content.supporters);
   const patronTrackRef = useRef(null);
   const [directoryModal, setDirectoryModal] = useState(null); // null | 'patrons' | 'supporters'
   const [dirSearch, setDirSearch] = useState('');
 
+  // Few supporters → one calm centred row; many → the two scrolling rows.
+  // (Scrolling a handful of names makes the same person repeat across the screen.)
+  const SUPPORTER_MARQUEE_MIN = 10;
+  const useSupporterMarquee = SUPPORTERS.length >= SUPPORTER_MARQUEE_MIN;
   const half = Math.ceil(SUPPORTERS.length / 2);
   const rowOne = SUPPORTERS.slice(0, half);
-  const rowTwo = SUPPORTERS.slice(Math.max(0, half - 1));
+  const rowTwo = SUPPORTERS.slice(half);
 
   const slidePatrons = (dir) => {
     const el = patronTrackRef.current;
@@ -492,8 +497,23 @@ function PatronsAndSupporters() {
     ? modalList.filter((p) => String(p.name || '').toLowerCase().includes(dirSearch.trim().toLowerCase()))
     : modalList;
 
+  if (PATRONS.length === 0 && SUPPORTERS.length === 0) return null;
+
+  const renderSupporter = (person, idx, row = 'r1') => (
+    <SpotlightCard className="lux-supporter-card" key={person.id || `${person.name}-${row}-${idx}`}>
+      <div className="lux-supporter-card__img">
+        <PersonPhoto src={person.photo} name={person.name} width={72} height={72} loading="lazy" decoding="async" />
+      </div>
+      <div className="lux-supporter-card__info">
+        <span className="lux-supporter-card__tag">Supporter</span>
+        <h3>{person.name}</h3>
+      </div>
+    </SpotlightCard>
+  );
+
   return (
-    <section className="lux-honor section" id="patrons" aria-labelledby="patrons-title">
+    <section className="lux-honor section" id="patrons" aria-labelledby={PATRONS.length ? 'patrons-title' : 'supporters-title'}>
+      {PATRONS.length > 0 && (
       <div className="container">
         <LuxHeading
           eyebrow="Pillars of Philanthropy"
@@ -505,7 +525,9 @@ function PatronsAndSupporters() {
 
         {/* Compact Single-Row Horizontal Patrons Slider — fixed height even with 100+ Patrons */}
         <div className="lux-honor-bar">
-          <span className="lux-honor-bar__count">{PATRONS.length} Patrons</span>
+          <span className="lux-honor-bar__count">
+            {PATRONS.length} {PATRONS.length === 1 ? 'Patron' : 'Patrons'}
+          </span>
           <div className="lux-honor-bar__actions">
             {PATRONS.length > 1 && (
               <>
@@ -565,9 +587,10 @@ function PatronsAndSupporters() {
             </div>
           ))}
         </div>
-      </div>
+      </div>      )}
 
-      {/* Our Supporters — Fixed-Height Dual Counter-Scrolling Interactive Honor Gallery */}
+      {/* Our Supporters — one centred row when few, two counter-scrolling rows when many */}
+      {SUPPORTERS.length > 0 && (
       <div className="lux-supporters" id="supporters" aria-labelledby="supporters-title">
         <div className="container">
           <LuxHeading
@@ -579,36 +602,20 @@ function PatronsAndSupporters() {
           />
         </div>
 
-        <div className="lux-supporters__tracks">
-          <MarqueeTrack slow>
-            {rowOne.map((person, idx) => (
-              <SpotlightCard className="lux-supporter-card" key={person.id || `${person.name}-${idx}`}>
-                <div className="lux-supporter-card__img">
-                  <PersonPhoto src={person.photo} name={person.name} width={72} height={72} loading="lazy" decoding="async" />
-                </div>
-                <div className="lux-supporter-card__info">
-                  <span className="lux-supporter-card__tag">Supporter</span>
-                  <h3>{person.name}</h3>
-                </div>
-              </SpotlightCard>
-            ))}
-          </MarqueeTrack>
-
-          <MarqueeTrack slow reverse className="lux-supporters__track-two">
-            {rowTwo.map((person, idx) => (
-              <SpotlightCard className="lux-supporter-card" key={person.id || `${person.name}-r2-${idx}`}>
-                <div className="lux-supporter-card__img">
-                  <PersonPhoto src={person.photo} name={person.name} width={72} height={72} loading="lazy" decoding="async" />
-                </div>
-                <div className="lux-supporter-card__info">
-                  <span className="lux-supporter-card__tag">Supporter</span>
-                  <h3>{person.name}</h3>
-                </div>
-              </SpotlightCard>
-            ))}
-          </MarqueeTrack>
-        </div>
+        {useSupporterMarquee ? (
+          <div className="lux-supporters__tracks">
+            <MarqueeTrack slow>{rowOne.map((p, i) => renderSupporter(p, i, 'r1'))}</MarqueeTrack>
+            <MarqueeTrack slow reverse className="lux-supporters__track-two">
+              {rowTwo.map((p, i) => renderSupporter(p, i, 'r2'))}
+            </MarqueeTrack>
+          </div>
+        ) : (
+          <div className="container">
+            <div className="lux-supporters__static">{SUPPORTERS.map((p, i) => renderSupporter(p, i, 'st'))}</div>
+          </div>
+        )}
       </div>
+      )}
 
       {/* Searchable All-Patrons / All-Supporters Directory Modal */}
       {directoryModal && (
@@ -660,7 +667,8 @@ function PatronsAndSupporters() {
 
 function FoundingMembers() {
   const { content } = useSiteContent();
-  const FOUNDING_MEMBERS = content.foundingMembers;
+  const FOUNDING_MEMBERS = withName(content.foundingMembers);
+  if (FOUNDING_MEMBERS.length === 0) return null;
   return (
     <section className="lux-founders section" id="team" aria-labelledby="founders-title">
       <div className="lux-aurora" aria-hidden="true">

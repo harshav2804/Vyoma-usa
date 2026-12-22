@@ -14,12 +14,14 @@ import {
   SpotlightCard,
   StarBorderCard,
 } from '../../components/common/MotionBits';
+import { withImage } from '../../utils/contentGuards';
 import { useSiteContent } from '../../context/SiteContentContext';
 
 export default function Testimonials() {
   const { content, liveStats } = useSiteContent();
-  const FEATURED_VIDEO = content.featuredVideo;
-  const TESTIMONIALS = Array.isArray(content.testimonials) ? content.testimonials : [];
+  const FEATURED_VIDEO = content.featuredVideo || {};
+  const hasFeaturedVideo = Boolean(FEATURED_VIDEO.title || FEATURED_VIDEO.playlistUrl || FEATURED_VIDEO.image);
+  const TESTIMONIALS = withImage(content.testimonials);
   const ARCHIVE_PAGE = 12;
   const [archiveCount, setArchiveCount] = useState(ARCHIVE_PAGE);
   const archiveItems = TESTIMONIALS.slice(0, archiveCount);
@@ -40,8 +42,9 @@ export default function Testimonials() {
     return () => window.removeEventListener('keydown', onKey);
   }, [lightboxIdx]);
 
-  const activeFeatured = TESTIMONIALS[featuredIdx];
-  const activeLightbox = lightboxIdx !== null ? TESTIMONIALS[lightboxIdx] : null;
+  // Guard against the admin removing items while an index points past the end
+  const activeFeatured = TESTIMONIALS.length ? TESTIMONIALS[Math.min(featuredIdx, TESTIMONIALS.length - 1)] : null;
+  const activeLightbox = lightboxIdx !== null ? TESTIMONIALS[lightboxIdx] || null : null;
 
   return (
     <ClickSpark className="noir-test-page">
@@ -89,6 +92,7 @@ export default function Testimonials() {
       </section>
 
       {/* 2. Royal-Sapphire Cinema Stage — "Why Sanskrit?" */}
+      {hasFeaturedVideo && (
       <section className="noir-cinema" aria-labelledby="why-sanskrit-title">
         <AuroraBg />
         <FloatingMotes />
@@ -103,12 +107,14 @@ export default function Testimonials() {
                   className="noir-cinema__frame"
                   aria-label="Watch Why Sanskrit playlist on YouTube"
                 >
+                  {FEATURED_VIDEO.image && (
                   <img
                     src={FEATURED_VIDEO.image}
                     alt="Why Sanskrit — Testimonials of Vyoma Sanskrit E-Learning Inc."
                     width={960}
                     height={540}
                   />
+                  )}
                   <div className="noir-cinema__vignette" aria-hidden="true" />
                   <div className="noir-cinema__play" aria-hidden="true">
                     <span className="noir-cinema__ring" />
@@ -146,7 +152,10 @@ export default function Testimonials() {
         </div>
       </section>
 
+      )}
+
       {/* 3. Interactive Curator's Spotlight Reader */}
+      {activeFeatured && (
       <section className="noir-spotlight" aria-labelledby="spotlight-title">
         <div className="container">
           <div className="noir-section-head">
@@ -222,8 +231,10 @@ export default function Testimonials() {
           </div>
         </div>
       </section>
+      )}
 
-      {/* 4. Complete 11-Card Museum Archive Grid */}
+      {/* 4. Complete Museum Archive Grid */}
+      {TESTIMONIALS.length > 0 && (
       <section className="noir-archive" aria-labelledby="archive-title">
         <div className="container">
           <div className="noir-section-head noir-section-head--center">
@@ -282,6 +293,7 @@ export default function Testimonials() {
           )}
         </div>
       </section>
+      )}
 
       {/* Lightbox */}
       {activeLightbox && (

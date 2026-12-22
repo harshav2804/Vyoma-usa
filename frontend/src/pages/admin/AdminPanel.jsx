@@ -3958,12 +3958,48 @@ export default function AdminPanel() {
                               )}
                               <div className="as-compact-row__info">
                                 <strong>{person.name || 'New Person (enter name)'}</strong>
+                                {!String(person.name || '').trim() && (
+                                  <em className="as-warn-note">Hidden on the website until a name is entered</em>
+                                )}
                                 <span>
                                   {grp.hasRole ? person.role || 'No role set' : person.photo ? 'Photo uploaded' : 'No portrait photo yet'}
                                 </span>
                               </div>
                             </div>
                             <div className="as-row-actions">
+                              {/* Order here = order on the website (e.g. President first) */}
+                              <button
+                                type="button"
+                                className="as-btn as-btn--ghost as-btn--icon"
+                                disabled={idx === 0}
+                                aria-label={`Move ${person.name || 'person'} up`}
+                                title="Move up"
+                                onClick={() =>
+                                  patchDraft(grp.key, (list) => {
+                                    const next = [...list];
+                                    [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                    return next;
+                                  })
+                                }
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                className="as-btn as-btn--ghost as-btn--icon"
+                                disabled={idx === (draft[grp.key] || []).length - 1}
+                                aria-label={`Move ${person.name || 'person'} down`}
+                                title="Move down"
+                                onClick={() =>
+                                  patchDraft(grp.key, (list) => {
+                                    const next = [...list];
+                                    [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                                    return next;
+                                  })
+                                }
+                              >
+                                ↓
+                              </button>
                               <button
                                 type="button"
                                 className={`as-btn ${isEditing ? 'as-btn--primary' : 'as-btn--soft'}`}

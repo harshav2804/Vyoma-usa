@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Icon from '../../components/common/Icon';
 import PersonPhoto from '../../components/common/PersonPhoto';
+import { withName } from '../../utils/contentGuards';
 import {
   AuroraBg,
   BlurReveal,
@@ -24,8 +25,8 @@ export default function About() {
   const ORG = content.org;
   const LINKS = content.links;
   const STATS = content.stats;
-  const FOUNDING_MEMBERS = content.foundingMembers;
-  const PATRONS = Array.isArray(content.patrons) ? content.patrons : [];
+  const FOUNDING_MEMBERS = withName(content.foundingMembers);
+  const PATRONS = withName(content.patrons);
   const [showAllPatrons, setShowAllPatrons] = useState(false);
   const PATRON_PREVIEW = 12;
   const visiblePatrons = showAllPatrons ? PATRONS : PATRONS.slice(0, PATRON_PREVIEW);
@@ -134,7 +135,8 @@ export default function About() {
         </div>
       </section>
 
-      {/* 3. Leadership — Founding Members & Patrons */}
+      {/* 3. Leadership — Founding Members & Patrons (hidden when the admin has none) */}
+      {(FOUNDING_MEMBERS.length > 0 || PATRONS.length > 0) && (
       <section className="vy-about-leaders" id="leadership" aria-labelledby="leaders-title">
         <div className="container">
           <div className="vy-don-steps__head">
@@ -142,9 +144,10 @@ export default function About() {
               <span className="vy-join-kicker__bar" aria-hidden="true" />
               <ShinyText>Stewardship &amp; Leadership</ShinyText>
             </p>
-            <h2 id="leaders-title">Founding Members of Vyoma USA</h2>
+            <h2 id="leaders-title">{FOUNDING_MEMBERS.length > 0 ? 'Founding Members of Vyoma USA' : 'Our Patrons'}</h2>
           </div>
 
+          {FOUNDING_MEMBERS.length > 0 && (
           <div className="vy-leaders-grid">
             {FOUNDING_MEMBERS.map((member, idx) => (
               <BlurReveal key={member.id || `${member.name}-${idx}`} delay={Math.min(idx, 7) * 70} className="vy-don-steps__cell">
@@ -163,12 +166,16 @@ export default function About() {
               </BlurReveal>
             ))}
           </div>
+          )}
 
+          {PATRONS.length > 0 && (
           <div className="vy-about-patrons">
-            <p className="vy-join-kicker">
-              <span className="vy-join-kicker__bar" aria-hidden="true" />
-              <span>Our Patrons</span>
-            </p>
+            {FOUNDING_MEMBERS.length > 0 && (
+              <p className="vy-join-kicker">
+                <span className="vy-join-kicker__bar" aria-hidden="true" />
+                <span>Our Patrons</span>
+              </p>
+            )}
             <div className="vy-about-patrons__row">
               {visiblePatrons.map((p, idx) => (
                 <div className="vy-patron-pill" key={p.id || `${p.name}-${idx}`}>
@@ -188,8 +195,10 @@ export default function About() {
               </button>
             )}
           </div>
+          )}
         </div>
       </section>
+      )}
 
       {/* 4. Governance & Transparency */}
       <section className="vy-about-gov" id="governance" aria-labelledby="gov-title">
