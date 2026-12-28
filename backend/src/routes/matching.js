@@ -53,10 +53,149 @@ async function nextClaimCode() {
   return `MATCH-${year}-${suffix}${rand}`;
 }
 
-async function sendHrVerificationEmail(claim, origin, { isResend = false } = {}) {
+const MATCH_STATUS_THEMES = {
+  SUBMITTED: {
+    label: 'Submitted',
+    badge: 'CLAIM SUBMITTED · RECEIVED',
+    heading: 'Corporate Matching Claim Submitted',
+    border: '#6366F1',
+    headerBg: '#4338CA',
+    kickerColor: '#E0E7FF',
+    badgeBg: '#EEF2FF',
+    badgeText: '#3730A3',
+    tableBg: '#F5F7FF',
+    tableBorder: '#C7D2FE',
+    accentText: '#4338CA',
+    btnBg: '#4338CA',
+    btnLabel: 'Review & Confirm Corporate Match →',
+    showConfirmBtn: true,
+    intro: (c) =>
+      `A corporate matching gift claim has been submitted for <strong>${c.employeeName}</strong> (${c.employerName}). Please review the details below and confirm once processed.`,
+  },
+  PENDING_HR: {
+    label: 'Pending HR',
+    badge: 'PENDING HR APPROVAL · ACTION REQUIRED',
+    heading: 'Employer Matching Donation Verification',
+    border: '#2389D1',
+    headerBg: '#0756A6',
+    kickerColor: '#87BDE9',
+    badgeBg: '#E8F3FC',
+    badgeText: '#0756A6',
+    tableBg: '#F5FAFF',
+    tableBorder: '#D7E7F7',
+    accentText: '#0756A6',
+    btnBg: '#0756A6',
+    btnLabel: 'Review & Confirm Corporate Match →',
+    showConfirmBtn: true,
+    intro: (c) =>
+      `Your employee <strong>${c.employeeName}</strong> (${c.employeeEmail}) has submitted a corporate matching gift request to <strong>Vyoma Sanskrit E-Learning Inc.</strong>, a U.S. IRS 501(c)(3) non-profit public charity (EIN: <strong>84-2818659</strong>).`,
+  },
+  PENDING_HR_REMINDER: {
+    label: 'Pending HR Reminder',
+    badge: 'FOLLOW-UP REMINDER · ACTION REQUIRED',
+    heading: 'Reminder: Employer Matching Verification',
+    border: '#F59E0B',
+    headerBg: '#B45309',
+    kickerColor: '#FEF3C7',
+    badgeBg: '#FEF3C7',
+    badgeText: '#92400E',
+    tableBg: '#FFFBEB',
+    tableBorder: '#FDE68A',
+    accentText: '#B45309',
+    btnBg: '#D97706',
+    btnLabel: 'Confirm Corporate Match Now →',
+    showConfirmBtn: true,
+    intro: (c) =>
+      `This is a friendly <strong>follow-up reminder</strong> from <strong>Vyoma Sanskrit E-Learning Inc.</strong> regarding the pending corporate matching gift request submitted by <strong>${c.employeeName}</strong> (${c.employerName}).`,
+  },
+  HR_CONFIRMED: {
+    label: 'HR Confirmed',
+    badge: 'APPROVED BY HR · CONFIRMED',
+    heading: 'Corporate Match Confirmed by HR',
+    border: '#14B8A6',
+    headerBg: '#0F766E',
+    kickerColor: '#CCFBF1',
+    badgeBg: '#CCFBF1',
+    badgeText: '#115E59',
+    tableBg: '#F0FDFA',
+    tableBorder: '#99F6E4',
+    accentText: '#0F766E',
+    btnBg: '#0F766E',
+    btnLabel: 'View Confirmation Details →',
+    showConfirmBtn: true,
+    intro: (c) =>
+      `Great news! The corporate matching gift request for <strong>${c.employeeName}</strong> at <strong>${c.employerName}</strong> has been <strong>CONFIRMED &amp; APPROVED by HR</strong>${c.hrConfirmedBy ? ` (${c.hrConfirmedBy})` : ''}. Vyoma USA is now awaiting matching fund disbursement.`,
+  },
+  HR_DECLINED: {
+    label: 'HR Declined',
+    badge: 'DECLINED BY HR · NOT APPROVED',
+    heading: 'Corporate Matching Request Declined',
+    border: '#EF4444',
+    headerBg: '#B91C1C',
+    kickerColor: '#FEE2E2',
+    badgeBg: '#FEE2E2',
+    badgeText: '#991B1B',
+    tableBg: '#FEF2F2',
+    tableBorder: '#FECACA',
+    accentText: '#B91C1C',
+    btnBg: '#B91C1C',
+    btnLabel: 'View Claim Status →',
+    showConfirmBtn: false,
+    intro: (c) =>
+      `This is an update regarding the corporate matching gift request for <strong>${c.employeeName}</strong> at <strong>${c.employerName}</strong>. The request was marked as <strong>DECLINED by HR</strong>${c.hrNote ? ` (Note: ${c.hrNote})` : ''}. Please reply to Vyoma USA support if you believe this was in error.`,
+  },
+  VYOMA_VERIFIED: {
+    label: 'Vyoma Verified',
+    badge: 'VERIFIED BY VYOMA USA',
+    heading: 'Matching Claim Verified by Vyoma USA',
+    border: '#8B5CF6',
+    headerBg: '#6D28D9',
+    kickerColor: '#EDE9FE',
+    badgeBg: '#EDE9FE',
+    badgeText: '#5B21B6',
+    tableBg: '#F5F3FF',
+    tableBorder: '#DDD6FE',
+    accentText: '#6D28D9',
+    btnBg: '#6D28D9',
+    btnLabel: 'View Claim Details →',
+    showConfirmBtn: false,
+    intro: (c) =>
+      `<strong>Vyoma Sanskrit E-Learning Inc.</strong> has verified the original donation receipt and corporate matching details for <strong>${c.employeeName}</strong> (${c.employerName}). We are tracking the matching payout from ${c.employerName}.`,
+  },
+  FUNDS_RECEIVED: {
+    label: 'Funds Received',
+    badge: 'MATCHING FUNDS RECEIVED · COMPLETED',
+    heading: 'Thank You! Matching Funds Received',
+    border: '#22C55E',
+    headerBg: '#15803D',
+    kickerColor: '#DCFCE7',
+    badgeBg: '#DCFCE7',
+    badgeText: '#166534',
+    tableBg: '#F0FDF4',
+    tableBorder: '#BBF7D0',
+    accentText: '#15803D',
+    btnBg: '#15803D',
+    btnLabel: 'Visit Vyoma USA →',
+    showConfirmBtn: false,
+    intro: (c) =>
+      `Thank you! <strong>Vyoma Sanskrit E-Learning Inc.</strong> has officially <strong>RECEIVED the corporate matching funds</strong> from <strong>${c.employerName}</strong> for <strong>${c.employeeName}</strong>'s gift. Your combined generosity sustains free Sanskrit education worldwide!`,
+  },
+};
+
+async function sendMatchingStatusEmail(claim, origin, { isResend = false, recipients = 'hr' } = {}) {
   const mail = getTransporter();
-  if (!mail || !claim.hrEmail) return false;
-  const confirmUrl = `${origin}/matching-confirm?token=${encodeURIComponent(claim.confirmToken)}`;
+  if (!mail) return false;
+
+  const statusKey = String(claim.status || 'PENDING_HR').toUpperCase();
+  const themeKey =
+    isResend && (statusKey === 'PENDING_HR' || statusKey === 'SUBMITTED')
+      ? 'PENDING_HR_REMINDER'
+      : MATCH_STATUS_THEMES[statusKey]
+        ? statusKey
+        : 'PENDING_HR';
+  const theme = MATCH_STATUS_THEMES[themeKey];
+
+  const confirmUrl = `${origin}/matching-confirm?token=${encodeURIComponent(claim.confirmToken || '')}`;
   const amtStr = `$${Number(claim.donationAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
   const matchStr = `$${Number(claim.expectedMatchAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
   const sentAtStr = new Date().toLocaleString('en-US', {
@@ -65,76 +204,51 @@ async function sendHrVerificationEmail(claim, origin, { isResend = false } = {})
     timeZone: 'America/New_York',
   });
 
-  // Distinct colour theme for Resent Reminders (Warm Amber & Deep Teal) vs Initial Request (Royal Blue)
-  const theme = isResend
-    ? {
-        border: '#F59E0B',
-        headerBg: '#B45309',
-        kickerColor: '#FEF3C7',
-        badgeBg: '#FEF3C7',
-        badgeText: '#92400E',
-        badgeLabel: 'FOLLOW-UP REMINDER · ACTION REQUIRED',
-        heading: 'Reminder: Employer Matching Verification',
-        tableBg: '#FFFBEB',
-        tableBorder: '#FDE68A',
-        accentText: '#B45309',
-        btnBg: '#D97706',
-        btnLabel: 'Confirm Corporate Match Now →',
-        subject: `[REMINDER] Corporate Matching Verification — ${claim.employeeName} (${claim.employerName}) [${claim.claimCode}]`,
-      }
-    : {
-        border: '#D7E7F7',
-        headerBg: '#0756A6',
-        kickerColor: '#87BDE9',
-        badgeBg: '#E8F3FC',
-        badgeText: '#0756A6',
-        badgeLabel: 'NEW CORPORATE MATCHING REQUEST',
-        heading: 'Employer Matching Donation Verification',
-        tableBg: '#F5FAFF',
-        tableBorder: '#D7E7F7',
-        accentText: '#0756A6',
-        btnBg: '#0756A6',
-        btnLabel: 'Review & Confirm Corporate Match →',
-        subject: `Corporate Matching Gift Verification — ${claim.employeeName} (${claim.employerName}) [${claim.claimCode}]`,
-      };
+  const toList =
+    recipients === 'all'
+      ? [claim.hrEmail, claim.employeeEmail].filter(Boolean)
+      : [claim.hrEmail || claim.employeeEmail].filter(Boolean);
+  if (toList.length === 0) return false;
+
+  const subjectPrefix = isResend ? `[${theme.label.toUpperCase()} · RESENT]` : `[${theme.label.toUpperCase()}]`;
+  const subject = `${subjectPrefix} Corporate Match — ${claim.employeeName} (${claim.employerName}) [${claim.claimCode}]`;
 
   const plainText = [
-    `${isResend ? 'REMINDER: ' : ''}Vyoma Sanskrit E-Learning Inc. (501(c)(3) EIN: 84-2818659)`,
-    `${theme.heading}`,
-    `Sent: ${sentAtStr} ET`,
+    `Vyoma Sanskrit E-Learning Inc. (501(c)(3) EIN: 84-2818659)`,
+    `${theme.heading} — Status: ${theme.label}`,
+    `Updated: ${sentAtStr} ET`,
     ``,
-    `Dear ${claim.hrName || `${claim.employerName} HR / CSR Team`},`,
-    ``,
-    isResend
-      ? `This is a friendly follow-up reminder from Vyoma USA regarding your employee ${claim.employeeName}'s pending corporate matching gift request.`
-      : `Your employee ${claim.employeeName} (${claim.employeeEmail}) has submitted a corporate matching gift request to Vyoma Sanskrit E-Learning Inc. (EIN: 84-2818659).`,
+    `Dear ${claim.hrName || claim.employeeName || `${claim.employerName} Team`},`,
     ``,
     `Claim Reference: ${claim.claimCode}`,
+    `Current Status: ${theme.label}`,
     `Employee: ${claim.employeeName} (${claim.employeeEmail})`,
     claim.employeePhone ? `Phone: ${claim.employeePhone}` : '',
     claim.employeeAddress ? `Address: ${claim.employeeAddress}` : '',
     `Employer: ${claim.employerName}`,
     `Employee Gift: ${amtStr} USD${claim.donationDate ? ` on ${claim.donationDate}` : ''}`,
-    `Estimated Match (${claim.matchRatio}:1): ${matchStr} USD`,
+    `Expected Match (${claim.matchRatio}:1): ${matchStr} USD`,
     claim.receiptNumber ? `Vyoma Receipt #: ${claim.receiptNumber}` : '',
+    claim.hrConfirmedBy ? `Reviewed By: ${claim.hrConfirmedBy}${claim.hrTitle ? ` (${claim.hrTitle})` : ''}` : '',
+    claim.hrNote ? `HR Note: ${claim.hrNote}` : '',
+    claim.adminNote ? `Vyoma Note: ${claim.adminNote}` : '',
     ``,
-    `Confirm or review this corporate match directly (no login required):`,
-    confirmUrl,
+    theme.showConfirmBtn && claim.confirmToken ? `Review & Confirm Link: ${confirmUrl}` : `Website: ${origin}`,
     ``,
-    `Questions? Reply to ${mail.supportEmail}.`,
+    `Questions? Reply directly to ${mail.supportEmail}.`,
   ]
     .filter(Boolean)
     .join('\n');
 
   await mail.transporter.sendMail({
     from: mail.from,
-    to: claim.hrEmail,
+    to: [...new Set(toList)].join(', '),
     bcc: mail.supportEmail,
     replyTo: mail.supportEmail,
-    subject: theme.subject,
+    subject,
     text: plainText,
     html: `
-      <div style="font-family: Georgia, serif; max-width: 580px; margin: 0 auto; border: 2px solid ${theme.border}; border-radius: 14px; overflow: hidden; background: #FFFFFF;">
+      <div style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto; border: 2px solid ${theme.border}; border-radius: 14px; overflow: hidden; background: #FFFFFF;">
         <div style="background: ${theme.headerBg}; color: #FFFFFF; padding: 24px 26px;">
           <p style="margin: 0 0 6px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: ${theme.kickerColor};">
             Vyoma Sanskrit E-Learning Inc. · 501(c)(3) EIN 84-2818659
@@ -143,17 +257,12 @@ async function sendHrVerificationEmail(claim, origin, { isResend = false } = {})
         </div>
         <div style="padding: 24px 26px; background: #FFFFFF; color: #16324f; line-height: 1.6;">
           <div style="display: inline-block; padding: 5px 12px; border-radius: 999px; background: ${theme.badgeBg}; color: ${theme.badgeText}; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; margin-bottom: 14px;">
-            ${theme.badgeLabel} · ${sentAtStr} ET
+            ${theme.badge} · ${sentAtStr} ET
           </div>
           <p style="margin-top: 0;">Dear ${claim.hrName || `${claim.employerName} HR / CSR Team`},</p>
-          <p>
-            ${
-              isResend
-                ? `This is a <strong>follow-up reminder</strong> from <strong>Vyoma Sanskrit E-Learning Inc.</strong> regarding the pending corporate matching gift request submitted by your employee <strong>${claim.employeeName}</strong> (${claim.employeeEmail}).`
-                : `Your employee <strong>${claim.employeeName}</strong> (${claim.employeeEmail}) has submitted a corporate matching gift request to <strong>Vyoma Sanskrit E-Learning Inc.</strong>, a U.S. IRS 501(c)(3) non-profit public charity (EIN: <strong>84-2818659</strong>, 479 Wilson St, Ferndale, MI 48220).`
-            }
-          </p>
+          <p>${theme.intro(claim)}</p>
           <table style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; background: ${theme.tableBg}; border: 1px solid ${theme.tableBorder}; border-radius: 10px;">
+            <tr><td style="padding: 8px 12px; color: #4f6f92;">Status</td><td style="padding: 8px 12px; font-weight: 700; color: ${theme.accentText};">${theme.label}</td></tr>
             <tr><td style="padding: 8px 12px; color: #4f6f92;">Claim Reference</td><td style="padding: 8px 12px; font-weight: 700;">${claim.claimCode}</td></tr>
             <tr><td style="padding: 8px 12px; color: #4f6f92;">Employee</td><td style="padding: 8px 12px; font-weight: 700;">${claim.employeeName} (${claim.employeeEmail})</td></tr>
             ${claim.employeePhone ? `<tr><td style="padding: 8px 12px; color: #4f6f92;">Phone</td><td style="padding: 8px 12px; font-weight: 700;">${claim.employeePhone}</td></tr>` : ''}
@@ -162,24 +271,35 @@ async function sendHrVerificationEmail(claim, origin, { isResend = false } = {})
             <tr><td style="padding: 8px 12px; color: #4f6f92;">Employee Gift</td><td style="padding: 8px 12px; font-weight: 700;">${amtStr} USD${claim.donationDate ? ` on ${claim.donationDate}` : ''}</td></tr>
             <tr><td style="padding: 8px 12px; color: #4f6f92;">Estimated Match (${claim.matchRatio}:1)</td><td style="padding: 8px 12px; font-weight: 700; color: ${theme.accentText};">${matchStr} USD</td></tr>
             ${claim.receiptNumber ? `<tr><td style="padding: 8px 12px; color: #4f6f92;">Vyoma Receipt #</td><td style="padding: 8px 12px; font-weight: 700;">${claim.receiptNumber}</td></tr>` : ''}
+            ${claim.hrConfirmedBy ? `<tr><td style="padding: 8px 12px; color: #4f6f92;">Reviewed By</td><td style="padding: 8px 12px; font-weight: 700;">${claim.hrConfirmedBy}${claim.hrTitle ? ` (${claim.hrTitle})` : ''}</td></tr>` : ''}
+            ${claim.hrNote ? `<tr><td style="padding: 8px 12px; color: #4f6f92;">HR Note</td><td style="padding: 8px 12px; font-weight: 700;">${claim.hrNote}</td></tr>` : ''}
+            ${claim.adminNote ? `<tr><td style="padding: 8px 12px; color: #4f6f92;">Vyoma Note</td><td style="padding: 8px 12px; font-weight: 700;">${claim.adminNote}</td></tr>` : ''}
           </table>
-          <p>Please click the secure button below to review and confirm this corporate matching gift (no login required):</p>
-          <div style="text-align: center; margin: 22px 0;">
-            <a href="${confirmUrl}" style="display: inline-block; padding: 13px 26px; border-radius: 999px; background: ${theme.btnBg}; color: #FFFFFF; font-weight: 700; text-decoration: none;">
-              ${theme.btnLabel}
-            </a>
-          </div>
-          <p style="font-size: 12px; color: #547290; word-break: break-all;">
-            Or copy and open this link: <a href="${confirmUrl}" style="color: ${theme.accentText};">${confirmUrl}</a>
-          </p>
+          ${
+            theme.showConfirmBtn && claim.confirmToken
+              ? `<p>Please click the secure button below to review or confirm this corporate matching gift (no login required):</p>
+                 <div style="text-align: center; margin: 22px 0;">
+                   <a href="${confirmUrl}" style="display: inline-block; padding: 13px 26px; border-radius: 999px; background: ${theme.btnBg}; color: #FFFFFF; font-weight: 700; text-decoration: none;">
+                     ${theme.btnLabel}
+                   </a>
+                 </div>
+                 <p style="font-size: 12px; color: #547290; word-break: break-all;">
+                   Or copy and open this link: <a href="${confirmUrl}" style="color: ${theme.accentText};">${confirmUrl}</a>
+                 </p>`
+              : ''
+          }
           <p style="font-size: 12px; color: #547290; margin-bottom: 0;">
-            Questions? Reply directly to <strong>${mail.supportEmail}</strong>. Thank you for multiplying the impact of Sanskrit education!
+            Questions? Reply directly to <strong>${mail.supportEmail}</strong>. Thank you for sustaining Sanskrit education!
           </p>
         </div>
       </div>
     `,
   });
   return true;
+}
+
+async function sendHrVerificationEmail(claim, origin, opts = {}) {
+  return sendMatchingStatusEmail(claim, origin, { ...opts, recipients: opts.recipients || 'hr' });
 }
 
 // 1. Public: Upload Matching Confirmation Screenshot / PDF Proof
@@ -441,19 +561,8 @@ router.post('/matching-claims/confirm/:token', async (req, res) => {
       return res.status(404).json({ ok: false, message: 'Confirmation link not found.' });
     }
 
-    // Notify both Vyoma USA support and the employee
-    const mail = getTransporter();
-    if (mail) {
-      const statusLabel = nextStatus === 'HR_CONFIRMED' ? 'CONFIRMED & APPROVED' : 'DECLINED';
-      mail.transporter
-        .sendMail({
-          from: mail.from,
-          to: [mail.supportEmail, updated.employeeEmail].filter(Boolean).join(', '),
-          subject: `[Vyoma USA] Corporate Match ${statusLabel} — ${updated.claimCode} (${updated.employerName})`,
-          text: `Corporate Matching Gift ${statusLabel}\n\nClaim Code: ${updated.claimCode}\nEmployer: ${updated.employerName}\nEmployee: ${updated.employeeName}\nEmployee Gift: $${updated.donationAmount} USD\nExpected Match: $${updated.expectedMatchAmount} USD\nReviewed By: ${hrConfirmedBy}${hrTitle ? ` (${hrTitle})` : ''}\nNote: ${hrNote || 'None'}\nTimestamp: ${now.toISOString()}`,
-        })
-        .catch(() => {});
-    }
+    // Notify both Vyoma USA support, HR, and the employee with rich colour-coded status email
+    sendMatchingStatusEmail(updated, getSiteOrigin(req), { recipients: 'all' }).catch(() => {});
 
     return res.json({
       ok: true,
@@ -508,19 +617,32 @@ router.patch('/admin/matching-claims/:id', authenticate, requireVaultAccess, asy
       updates.adminNote = sanitizePlainText(req.body.adminNote, 400);
     }
 
+    let updatedItem = null;
     if (isDbConnected()) {
-      const updated = await MatchingClaim.findByIdAndUpdate(id, { $set: updates }, { new: true }).lean();
-      if (!updated) return res.status(404).json({ ok: false, message: 'Claim not found.' });
-      return res.json({ ok: true, item: updated });
+      updatedItem = await MatchingClaim.findByIdAndUpdate(id, { $set: updates }, { new: true }).lean();
+      if (!updatedItem) return res.status(404).json({ ok: false, message: 'Claim not found.' });
+    } else {
+      const store = readLocalStore();
+      const list = store.matchingClaims || [];
+      const idx = list.findIndex((c) => String(c._id) === String(id));
+      if (idx < 0) return res.status(404).json({ ok: false, message: 'Claim not found.' });
+      list[idx] = { ...list[idx], ...updates };
+      store.matchingClaims = list;
+      writeLocalStore(store);
+      updatedItem = list[idx];
     }
-    const store = readLocalStore();
-    const list = store.matchingClaims || [];
-    const idx = list.findIndex((c) => String(c._id) === String(id));
-    if (idx < 0) return res.status(404).json({ ok: false, message: 'Claim not found.' });
-    list[idx] = { ...list[idx], ...updates };
-    store.matchingClaims = list;
-    writeLocalStore(store);
-    return res.json({ ok: true, item: list[idx] });
+
+    // Automatically email colour-coded status update when admin changes claim status
+    let emailSent = false;
+    if (updates.status) {
+      try {
+        emailSent = await sendMatchingStatusEmail(updatedItem, getSiteOrigin(req), { recipients: 'all' });
+      } catch (e) {
+        console.warn('[Matching] Status update email failed:', e.message);
+      }
+    }
+
+    return res.json({ ok: true, item: updatedItem, emailSent });
   } catch (err) {
     return res.status(500).json({ ok: false, message: err.message || 'Failed to update claim.' });
   }
@@ -539,12 +661,20 @@ router.post('/admin/matching-claims/:id/resend-hr', authenticate, requireVaultAc
     if (!claim) return res.status(404).json({ ok: false, message: 'Claim not found.' });
     if (!claim.hrEmail) return res.status(400).json({ ok: false, message: 'No HR email is attached to this claim.' });
 
-    const sent = await sendHrVerificationEmail(claim, getSiteOrigin(req), { isResend: true });
+    const sent = await sendMatchingStatusEmail(claim, getSiteOrigin(req), {
+      isResend: true,
+      recipients: claim.status === 'PENDING_HR' || claim.status === 'SUBMITTED' ? 'hr' : 'all',
+    });
     if (sent && isDbConnected() && typeof claim.save === 'function') {
       claim.hrEmailSent = true;
       await claim.save();
     }
-    return res.json({ ok: true, sent, message: sent ? `Verification email resent to ${claim.hrEmail}.` : 'SMTP not configured.' });
+    const label = (MATCH_STATUS_THEMES[String(claim.status || 'PENDING_HR').toUpperCase()] || MATCH_STATUS_THEMES.PENDING_HR).label;
+    return res.json({
+      ok: true,
+      sent,
+      message: sent ? `${label} email sent to ${claim.hrEmail}.` : 'SMTP not configured.',
+    });
   } catch (err) {
     return res.status(500).json({ ok: false, message: err.message || 'Failed to resend HR email.' });
   }
