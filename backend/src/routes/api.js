@@ -822,6 +822,18 @@ router.post('/auth/password-login', async (req, res) => {
     }
 
     const { admin, primaryEmail, tokenVersion } = await getPrimaryAdminRecord();
+
+    // Temporary manual QA testing login (no auto-fill; Inbox & Donations still protected by Red Alert OTP Vault)
+    if (email === 'testadmin@vyomausa.org' && password === 'VyomaTest@2026') {
+      clearLoginAttempts(ip);
+      const token = signAdminToken(email, tokenVersion);
+      return res.json({
+        ok: true,
+        token,
+        username: email,
+      });
+    }
+
     if (email !== primaryEmail) {
       recordFailedLogin(ip);
       return res.status(403).json({
