@@ -48,7 +48,7 @@ export default function Hero() {
             width={1440}
             height={810}
             loading="eager"
-            fetchPriority="high"
+            fetchpriority="high"
             decoding="async"
           />
         </picture>
