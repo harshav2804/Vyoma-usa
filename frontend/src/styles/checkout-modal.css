@@ -13,11 +13,9 @@
 @keyframes vyCkModalPop {
   0% {
     opacity: 0;
-    transform: translateY(22px) scale(0.955);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 
@@ -569,7 +567,7 @@ body.no-scroll {
 }
 
 .vy-ck-pane > * {
-  animation: vyCkPaneSlide 220ms ease-out;
+  animation: none;
 }
 
 .vy-ck-pane__head {
@@ -675,8 +673,18 @@ body.no-scroll {
 }
 
 .vy-pp-smart-slot {
-  min-height: 52px;
-  margin-top: 0.25rem;
+  width: 100%;
+  min-width: 200px;
+  min-height: 60px;
+  margin-top: 0.35rem;
+  overflow: visible !important;
+}
+
+.vy-pp-smart-slot .paypal-buttons,
+.vy-pp-smart-slot .paypal-buttons > div,
+.vy-pp-smart-slot iframe {
+  width: 100% !important;
+  min-height: 50px !important;
 }
 
 .vy-ck-fallback-box {
