@@ -674,17 +674,21 @@ body.no-scroll {
 
 .vy-pp-smart-slot {
   width: 100%;
-  min-width: 200px;
-  min-height: 60px;
+  min-height: 54px;
   margin-top: 0.35rem;
   overflow: visible !important;
 }
 
 .vy-pp-smart-slot .paypal-buttons,
 .vy-pp-smart-slot .paypal-buttons > div,
-.vy-pp-smart-slot iframe {
+.vy-pp-smart-slot .zoid-outlet,
+.vy-pp-smart-slot iframe.component-frame {
   width: 100% !important;
-  min-height: 50px !important;
+  max-width: 100% !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  max-height: none !important;
+  overflow: visible !important;
 }
 
 .vy-ck-fallback-box {

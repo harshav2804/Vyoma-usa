@@ -1388,4 +1388,16 @@ body.no-scroll {
     overscroll-behavior: contain !important;
     -webkit-overflow-scrolling: touch !important;
   }
+
+  /* PayPal Smart Donate Button: Never clip height on narrow mobile screens */
+  .vy-pp-smart-slot,
+  .vy-pp-smart-slot .paypal-buttons,
+  .vy-pp-smart-slot .zoid-outlet,
+  .vy-pp-smart-slot iframe.component-frame {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: none !important;
+  }
 }

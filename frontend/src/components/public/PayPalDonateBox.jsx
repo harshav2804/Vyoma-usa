@@ -186,11 +186,11 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
           btnInstance = paypal.Buttons({
             fundingSource: paypal.FUNDING?.PAYPAL,
             style: {
-              layout: 'vertical',
+              layout: 'horizontal',
               color: 'blue',
               shape: 'pill',
               label: 'donate',
-              height: 48,
+              height: 45,
               tagline: false,
             },
             createOrder: sharedCreateOrder,
