@@ -321,7 +321,7 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
     }
   };
 
-  const handleHostedCardFallback = async () => {
+  const handleHostedPayPalCheckout = async (landingPage = 'LOGIN') => {
     if (submitting) return;
     setSubmitting(true);
     setError('');
@@ -334,9 +334,9 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
         note: donor.note,
         returnUrl: `${origin}/donate?paypal_return=1`,
         cancelUrl: `${origin}/donate?paypal_cancel=1`,
-        landingPage: 'BILLING',
+        landingPage,
       });
-      if (!res?.approveUrl) throw new Error('Could not open card checkout.');
+      if (!res?.approveUrl) throw new Error('Could not open PayPal checkout.');
       try {
         window.sessionStorage.setItem(
           PENDING_DONATION_KEY,
@@ -356,10 +356,12 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
       }
       window.location.href = res.approveUrl;
     } catch (err) {
-      setError(err?.message || 'Unable to start card checkout.');
+      setError(err?.message || 'Unable to start PayPal checkout.');
       setSubmitting(false);
     }
   };
+
+  const handleHostedCardFallback = () => handleHostedPayPalCheckout('BILLING');
 
   const formattedAmt = `$${Number(donor.amount || 0).toLocaleString('en-US', {
     minimumFractionDigits: 2,
@@ -578,14 +580,35 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
                 )}
               </form>
 
-              {/* 2. PayPal Account (Centered Popup) */}
-              <div style={{ display: payTab === 'paypal' ? 'block' : 'none' }}>
-                <div className="vy-ck-pane__head">
+              {/* 2. PayPal Account (Clean Full-Width Button — Zero Mobile Iframe Clipping) */}
+              <div style={{ display: payTab === 'paypal' ? 'grid' : 'none', gap: '0.85rem' }}>
+                <div className="vy-ck-pane__head" style={{ marginBottom: 0 }}>
                   <strong>Pay with PayPal Account</strong>
-                  <span>Opens a secure centered PayPal popup without leaving Vyoma USA.</span>
+                  <span>Sign in to PayPal to complete your {formattedAmt} gift — you’ll return here automatically for your 501(c)(3) PDF receipt.</span>
                 </div>
-                <div ref={paypalBtnRef} className="vy-pp-smart-slot" />
-                {!sdkReady && <div className="vy-pp-busy">Loading PayPal secure button…</div>}
+
+                {config.mode === 'sandbox' && (
+                  <div className="vy-pp-sandbox-hint">
+                    <strong>Sandbox Mode:</strong> Sign in with a PayPal Sandbox Personal account, or switch to the{' '}
+                    <strong>Debit / Credit Card</strong> tab to test with card <strong>4032 0379 1041 0642</strong>.
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="dn-cta-btn vy-ck-pay-btn"
+                  disabled={submitting}
+                  onClick={() => handleHostedPayPalCheckout('LOGIN')}
+                  style={{
+                    background: 'linear-gradient(90deg, #003087 0%, #0070ba 100%)',
+                    minHeight: '50px',
+                    width: '100%',
+                  }}
+                >
+                  <PayOptionIcon id="paypal" />
+                  <span>{submitting ? 'Opening PayPal Checkout…' : `Donate ${formattedAmt} with PayPal`}</span>
+                  <Icon name="arrow" size={15} />
+                </button>
               </div>
 
               {/* 3. Zelle Zero-Fee */}
