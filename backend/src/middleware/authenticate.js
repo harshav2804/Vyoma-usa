@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 
-// TEMPORARY TESTING FLAG — flip to false in one single edit before final production launch
-const TEMP_TESTING_ADMIN_MODE = true;
+// Full Production Security Active (Secondary Red Alert Vault OTP enforced on Inbox & Donations)
+const TEMP_TESTING_ADMIN_MODE = false;
 
 let currentTokenVersion = 1;
 

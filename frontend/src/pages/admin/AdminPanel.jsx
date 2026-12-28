@@ -185,10 +185,10 @@ function EyeIcon({ visible }) {
   );
 }
 
-// TEMPORARY TESTING FLAG — flip to false in one single edit before final production launch
-const TEMP_TESTING_ADMIN_MODE = true;
-const TEMP_TEST_EMAIL = 'testadmin@vyomausa.org';
-const TEMP_TEST_PASSWORD = 'VyomaTest@2026';
+// Full Production Security Active (no auto-filled credentials; OTP Vault enforced on Inbox & Donations)
+const TEMP_TESTING_ADMIN_MODE = false;
+const TEMP_TEST_EMAIL = '';
+const TEMP_TEST_PASSWORD = '';
 
 function AdminLogin() {
   const { verifyEmailOtpLogin, loginWithEmailPassword } = useSiteContent();
