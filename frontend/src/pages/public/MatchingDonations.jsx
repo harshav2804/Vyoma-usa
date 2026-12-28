@@ -172,7 +172,7 @@ export default function MatchingDonations() {
         hrName: claimExtra.hrName.trim(),
         hrEmail: claimExtra.hrEmail.trim(),
         notes: form.notes.trim(),
-        website: hpWebsite,
+        hpField: hpWebsite,
         formRenderedAt,
       });
       setCreatedClaim(res?.claim || null);
@@ -581,11 +581,11 @@ export default function MatchingDonations() {
                   <form className="mwiz-form" onSubmit={handleSubmit}>
                     <input
                       type="text"
-                      name="website"
+                      name="vy_hp_trap"
                       value={hpWebsite}
                       onChange={(e) => setHpWebsite(e.target.value)}
                       tabIndex={-1}
-                      autoComplete="off"
+                      autoComplete="new-password"
                       aria-hidden="true"
                       style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none', height: 0, width: 0 }}
                     />

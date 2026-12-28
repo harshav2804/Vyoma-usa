@@ -145,7 +145,7 @@ export default function JoinUs() {
     try {
       await cmsApi.submitJoinUs({
         ...form,
-        website: hpWebsite,
+        hpField: hpWebsite,
         formRenderedAt,
       });
       setSubmitted(true);
@@ -363,11 +363,11 @@ export default function JoinUs() {
 
                     <input
                       type="text"
-                      name="website"
+                      name="vy_hp_trap"
                       value={hpWebsite}
                       onChange={(e) => setHpWebsite(e.target.value)}
                       tabIndex={-1}
-                      autoComplete="off"
+                      autoComplete="new-password"
                       aria-hidden="true"
                       style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none', height: 0, width: 0 }}
                     />
