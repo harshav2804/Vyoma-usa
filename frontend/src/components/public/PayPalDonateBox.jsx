@@ -605,7 +605,7 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
                     width: '100%',
                   }}
                 >
-                  <PayOptionIcon id="paypal" />
+                  <PaymentOptionIcon id="paypal" />
                   <span>{submitting ? 'Opening PayPal Checkout…' : `Donate ${formattedAmt} with PayPal`}</span>
                   <Icon name="arrow" size={15} />
                 </button>
