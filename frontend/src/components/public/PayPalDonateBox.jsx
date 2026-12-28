@@ -31,7 +31,7 @@ function loadPayPalSdk(clientId, currency = 'USD') {
     script.id = 'vyoma-paypal-sdk';
     script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(
       clientId
-    )}&currency=${encodeURIComponent(currency)}&components=buttons,card-fields&intent=capture&disable-funding=paylater,venmo`;
+    )}&currency=${encodeURIComponent(currency)}&components=card-fields&intent=capture&disable-funding=paylater,venmo`;
     script.async = true;
     script.onload = () => {
       if (window.paypal) resolve(window.paypal);
@@ -86,13 +86,13 @@ function PaymentOptionIcon({ id }) {
 function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
   const [payTab, setPayTab] = useState('paypal'); // 'paypal' | 'card'
   const [sdkReady, setSdkReady] = useState(false);
+  const [cardReady, setCardReady] = useState(false);
   const [cardEligible, setCardEligible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [copiedZelle, setCopiedZelle] = useState(false);
   const [postalCode, setPostalCode] = useState('');
 
-  const paypalBtnRef = useRef(null);
   const cardNameRef = useRef(null);
   const cardNumberRef = useRef(null);
   const cardExpiryRef = useRef(null);
@@ -108,34 +108,47 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
     document.documentElement.classList.add('no-scroll');
     document.body.classList.add('no-scroll');
     const onKey = (e) => {
-      if (e.key === 'Escape' && !submitting) onClose();
+      if (e.key === 'Escape') onClose();
+    };
+    // Reset submitting state if user returns from PayPal via browser Back button (bfcache)
+    const resetStuckState = () => {
+      setSubmitting(false);
+    };
+    const onVisChange = () => {
+      if (document.visibilityState === 'visible') setSubmitting(false);
     };
     document.addEventListener('keydown', onKey);
+    window.addEventListener('pageshow', resetStuckState);
+    window.addEventListener('focus', resetStuckState);
+    document.addEventListener('visibilitychange', onVisChange);
     return () => {
       document.documentElement.classList.remove('no-scroll');
       document.body.classList.remove('no-scroll');
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('pageshow', resetStuckState);
+      window.removeEventListener('focus', resetStuckState);
+      document.removeEventListener('visibilitychange', onVisChange);
     };
-  }, [onClose, submitting]);
+  }, [onClose]);
 
-  // Mount PayPal CardFields + Smart Button inside isolated DOM refs once modal opens
+  // Mount PayPal Embedded CardFields ONLY when the Card tab is visible (avoids display:none 0x0 iframe hangs)
   useEffect(() => {
-    if (!config.enabled || !config.clientId) return undefined;
+    if (payTab !== 'card' || !config.enabled || !config.clientId) return undefined;
     let cancelled = false;
-    let btnInstance = null;
     let cfInstance = null;
+    setCardReady(false);
 
-    // Watchdog: never hang indefinitely if PayPal SDK is slow or blocked by an ad-blocker
+    // Watchdog: never hang indefinitely if PayPal SDK is slow or blocked
     const sdkTimer = setTimeout(() => {
       if (!cancelled) {
         setSdkReady(true);
+        setCardReady(true);
       }
-    }, 10000);
+    }, 6000);
 
     loadPayPalSdk(config.clientId, config.currency)
       .then((paypal) => {
         if (cancelled) return;
-        clearTimeout(sdkTimer);
         setSdkReady(true);
 
         const sharedCreateOrder = async () => {
@@ -180,31 +193,6 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
           }
         };
 
-        // 1. Mount PayPal Smart Popup Button
-        if (paypal.Buttons && paypalBtnRef.current) {
-          paypalBtnRef.current.innerHTML = '';
-          btnInstance = paypal.Buttons({
-            fundingSource: paypal.FUNDING?.PAYPAL,
-            style: {
-              layout: 'horizontal',
-              color: 'blue',
-              shape: 'pill',
-              label: 'donate',
-              height: 45,
-              tagline: false,
-            },
-            createOrder: sharedCreateOrder,
-            onApprove: sharedOnApprove,
-            onCancel: () => setSubmitting(false),
-            onError: (err) => {
-              setSubmitting(false);
-              if (err?.message) setError(err.message);
-            },
-          });
-          btnInstance.render(paypalBtnRef.current).catch(() => {});
-        }
-
-        // 2. Mount Embedded Debit / Credit Card Fields (ZERO PayPal login required!)
         if (paypal.CardFields && cardNumberRef.current && cardExpiryRef.current && cardCvvRef.current) {
           cfInstance = paypal.CardFields({
             createOrder: sharedCreateOrder,
@@ -233,28 +221,42 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
             setCardEligible(true);
             cardFieldsRef.current = cfInstance;
 
+            const renders = [];
             if (cardNameRef.current) {
               cardNameRef.current.innerHTML = '';
-              cfInstance.NameField({ placeholder: 'Name on card' }).render(cardNameRef.current).catch(() => {});
+              renders.push(cfInstance.NameField({ placeholder: 'Name on card' }).render(cardNameRef.current).catch(() => {}));
             }
             cardNumberRef.current.innerHTML = '';
-            cfInstance.NumberField({ placeholder: '1234 5678 9012 3456' }).render(cardNumberRef.current).catch(() => {});
+            renders.push(cfInstance.NumberField({ placeholder: '1234 5678 9012 3456' }).render(cardNumberRef.current).catch(() => {}));
 
             cardExpiryRef.current.innerHTML = '';
-            cfInstance.ExpiryField({ placeholder: 'MM / YY' }).render(cardExpiryRef.current).catch(() => {});
+            renders.push(cfInstance.ExpiryField({ placeholder: 'MM / YY' }).render(cardExpiryRef.current).catch(() => {}));
 
             cardCvvRef.current.innerHTML = '';
-            cfInstance.CVVField({ placeholder: 'CVV' }).render(cardCvvRef.current).catch(() => {});
+            renders.push(cfInstance.CVVField({ placeholder: 'CVV' }).render(cardCvvRef.current).catch(() => {}));
+
+            Promise.all(renders).finally(() => {
+              clearTimeout(sdkTimer);
+              if (!cancelled) setCardReady(true);
+            });
           } else {
+            clearTimeout(sdkTimer);
             setCardEligible(false);
+            setCardReady(true);
           }
+        } else {
+          clearTimeout(sdkTimer);
+          setCardEligible(false);
+          setCardReady(true);
         }
       })
       .catch((err) => {
         clearTimeout(sdkTimer);
         if (!cancelled) {
           setSdkReady(true);
-          setError(err?.message || 'Could not initialize secure checkout.');
+          setCardReady(true);
+          setCardEligible(false);
+          setError(err?.message || 'Could not initialize secure card form.');
         }
       });
 
@@ -263,17 +265,12 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
       clearTimeout(sdkTimer);
       cardFieldsRef.current = null;
       try {
-        if (btnInstance && typeof btnInstance.close === 'function') btnInstance.close().catch(() => {});
-      } catch {
-        // ignore
-      }
-      try {
         if (cfInstance && typeof cfInstance.close === 'function') cfInstance.close().catch(() => {});
       } catch {
         // ignore
       }
     };
-  }, [config.enabled, config.clientId, config.currency]);
+  }, [payTab, config.enabled, config.clientId, config.currency]);
 
   const handleCardSubmit = async (e) => {
     e.preventDefault();
@@ -380,7 +377,7 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="vy-ck-title"
-      onClick={() => !submitting && onClose()}
+      onClick={() => onClose()}
     >
       <div className="vy-ck-modal" onClick={(e) => e.stopPropagation()}>
         {/* Left Royal Vyoma Blue Summary Column — Clean, Executive & Uncluttered */}
@@ -444,8 +441,10 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
             <button
               type="button"
               className="vy-ck-close"
-              onClick={() => !submitting && onClose()}
-              disabled={submitting}
+              onClick={() => {
+                setSubmitting(false);
+                onClose();
+              }}
               aria-label="Close checkout"
             >
               ×
@@ -464,7 +463,7 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
                   aria-selected={payTab === opt.id}
                   className={`vy-ck-opt${payTab === opt.id ? ' is-active' : ''}`}
                   onClick={() => {
-                    if (submitting) return;
+                    setSubmitting(false);
                     setPayTab(opt.id);
                     setError('');
                   }}
@@ -500,23 +499,23 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
                   <span>No PayPal account or login required · Instant 501(c)(3) PDF Receipt</span>
                 </div>
 
-                <div style={{ display: cardEligible || !sdkReady ? 'grid' : 'none', gap: '0.7rem' }}>
+                <div style={{ display: cardEligible || !cardReady ? 'grid' : 'none', gap: '0.7rem' }}>
                   <div className="vy-pp-card-field">
                     <span>Cardholder Name</span>
-                    <div ref={cardNameRef} className={`vy-pp-card-slot${!sdkReady ? ' is-loading' : ''}`} />
+                    <div ref={cardNameRef} className={`vy-pp-card-slot${!cardReady ? ' is-loading' : ''}`} />
                   </div>
                   <div className="vy-pp-card-field">
                     <span>Card Number *</span>
-                    <div ref={cardNumberRef} className={`vy-pp-card-slot${!sdkReady ? ' is-loading' : ''}`} />
+                    <div ref={cardNumberRef} className={`vy-pp-card-slot${!cardReady ? ' is-loading' : ''}`} />
                   </div>
                   <div className="vy-pp-card-row2">
                     <div className="vy-pp-card-field">
                       <span>Expiry (MM/YY) *</span>
-                      <div ref={cardExpiryRef} className={`vy-pp-card-slot${!sdkReady ? ' is-loading' : ''}`} />
+                      <div ref={cardExpiryRef} className={`vy-pp-card-slot${!cardReady ? ' is-loading' : ''}`} />
                     </div>
                     <div className="vy-pp-card-field">
                       <span>CVV *</span>
-                      <div ref={cardCvvRef} className={`vy-pp-card-slot${!sdkReady ? ' is-loading' : ''}`} />
+                      <div ref={cardCvvRef} className={`vy-pp-card-slot${!cardReady ? ' is-loading' : ''}`} />
                     </div>
                   </div>
                   <div className="vy-pp-card-field">
@@ -548,12 +547,12 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
                   )}
 
                   <Magnet>
-                    <button type="submit" className="dn-cta-btn vy-ck-pay-btn" disabled={submitting || !sdkReady}>
+                    <button type="submit" className="dn-cta-btn vy-ck-pay-btn" disabled={submitting || !cardReady}>
                       <Icon name="shield" size={16} />
                       <span>
                         {submitting
                           ? 'Processing Secure Payment…'
-                          : !sdkReady
+                          : !cardReady
                             ? 'Loading Encrypted Card Form…'
                             : `Pay ${formattedAmt} Now`}
                       </span>
@@ -561,7 +560,7 @@ function VyomaCheckoutModal({ config, donor, org, onClose, onSuccess }) {
                   </Magnet>
                 </div>
 
-                {sdkReady && !cardEligible && (
+                {cardReady && !cardEligible && (
                   <div className="vy-ck-fallback-box">
                     <p>
                       Click below to enter your Visa, Mastercard, Amex, or Discover card on PayPal’s guest card form
@@ -707,6 +706,10 @@ export default function PayPalDonateBox({ selectedAmount, initialNote = '', fall
           currency: res.currency || 'USD',
           mode: res.mode || 'live',
         });
+        // Preload PayPal CardFields SDK immediately in background so card inputs appear instantly on click
+        if (res.enabled && res.clientId) {
+          loadPayPalSdk(res.clientId, res.currency || 'USD').catch(() => {});
+        }
       })
       .catch(() => {
         if (active) setConfig({ loading: false, enabled: false, clientId: '', currency: 'USD', mode: 'live' });
