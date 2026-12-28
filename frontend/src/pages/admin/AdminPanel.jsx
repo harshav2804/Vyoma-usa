@@ -832,14 +832,44 @@ export default function AdminPanel() {
   const [revealMsg, setRevealMsg] = useState('');
   const [revealedPassword, setRevealedPassword] = useState('');
   const [sessionMinsLeft, setSessionMinsLeft] = useState(60);
-  // Secondary OTP Vault Gate for Inbox & Receipts + Donations & Invoices
+  // Secondary Vault Gate for Inbox & Receipts + Donations & Invoices
   const [vaultUnlocked, setVaultUnlocked] = useState(() => TEMP_TESTING_ADMIN_MODE || Boolean(getVaultToken()));
+  const [vaultEmail, setVaultEmail] = useState('');
+  const [vaultPassword, setVaultPassword] = useState('');
   const [vaultOtp, setVaultOtp] = useState('');
   const [vaultOtpSent, setVaultOtpSent] = useState(false);
   const [vaultBusy, setVaultBusy] = useState(false);
   const [vaultMsg, setVaultMsg] = useState('');
   const [vaultMasked, setVaultMasked] = useState('su****@****usa.org');
   const importRef = useRef(null);
+
+  const handleVaultPasswordUnlock = async (e) => {
+    if (e) e.preventDefault();
+    const cleanEmail = vaultEmail.trim().toLowerCase();
+    if (!cleanEmail || !vaultPassword) {
+      setVaultMsg('Enter your email and password to unlock.');
+      return;
+    }
+    setVaultBusy(true);
+    setVaultMsg('');
+    try {
+      const res = await cmsApi.verifyVaultPassword(cleanEmail, vaultPassword);
+      if (res?.vaultToken) {
+        setVaultToken(res.vaultToken);
+        setVaultUnlocked(true);
+        setVaultEmail('');
+        setVaultPassword('');
+        setVaultOtp('');
+        setVaultOtpSent(false);
+        setVaultMsg('');
+        flash('Vault unlocked for 30 minutes!');
+      }
+    } catch (err) {
+      setVaultMsg(err?.message || 'Incorrect email or password.');
+    } finally {
+      setVaultBusy(false);
+    }
+  };
 
   const lockVault = () => {
     setVaultToken('');
@@ -2094,30 +2124,55 @@ export default function AdminPanel() {
                   </div>
                 </div>
 
-                <div className="as-inline-btns" style={{ marginTop: '0.85rem' }}>
-                  <button
-                    type="button"
-                    className="as-btn as-btn--danger"
-                    disabled={vaultBusy}
-                    onClick={async () => {
-                      setVaultBusy(true);
-                      setVaultMsg('');
-                      try {
-                        const res = await cmsApi.requestVaultOtp('Donations & Invoices');
-                        setVaultOtpSent(true);
-                        setVaultOtp('');
-                        if (res?.maskedInbox) setVaultMasked(res.maskedInbox);
-                        setVaultMsg(res?.message || `Red Security Alert & 6-digit OTP sent to ${vaultMasked}.`);
-                      } catch (err) {
-                        setVaultMsg(err?.message || 'Could not send Security Alert OTP.');
-                      } finally {
-                        setVaultBusy(false);
-                      }
-                    }}
-                  >
-                    {vaultBusy ? 'Sending Red Alert OTP…' : vaultOtpSent ? 'Resend Red Alert & 6-Digit OTP' : 'Send Red Alert & 6-Digit OTP'}
-                  </button>
-                </div>
+                <form
+                  onSubmit={handleVaultPasswordUnlock}
+                  style={{ display: 'grid', gap: '0.65rem', marginTop: '0.95rem', maxWidth: '460px' }}
+                  autoComplete="off"
+                >
+                  <input
+                    type="email"
+                    className="as-input"
+                    placeholder="Enter admin email"
+                    autoComplete="off"
+                    value={vaultEmail}
+                    onChange={(e) => setVaultEmail(e.target.value)}
+                  />
+                  <input
+                    type="password"
+                    className="as-input"
+                    placeholder="Enter admin password"
+                    autoComplete="new-password"
+                    value={vaultPassword}
+                    onChange={(e) => setVaultPassword(e.target.value)}
+                  />
+                  <div className="as-inline-btns">
+                    <button type="submit" className="as-btn as-btn--primary" disabled={vaultBusy}>
+                      {vaultBusy ? 'Unlocking…' : 'Unlock Donations & Invoices'}
+                    </button>
+                    <button
+                      type="button"
+                      className="as-btn as-btn--danger"
+                      disabled={vaultBusy}
+                      onClick={async () => {
+                        setVaultBusy(true);
+                        setVaultMsg('');
+                        try {
+                          const res = await cmsApi.requestVaultOtp('Donations & Invoices');
+                          setVaultOtpSent(true);
+                          setVaultOtp('');
+                          if (res?.maskedInbox) setVaultMasked(res.maskedInbox);
+                          setVaultMsg(res?.message || `Red Security Alert & 6-digit OTP sent to ${vaultMasked}.`);
+                        } catch (err) {
+                          setVaultMsg(err?.message || 'Could not send Security Alert OTP.');
+                        } finally {
+                          setVaultBusy(false);
+                        }
+                      }}
+                    >
+                      {vaultBusy ? 'Sending OTP…' : vaultOtpSent ? 'Resend OTP' : 'Or Unlock with Email OTP'}
+                    </button>
+                  </div>
+                </form>
 
                 {vaultOtpSent && (
                   <div className="as-inline-add" style={{ marginTop: '0.9rem' }}>
@@ -4095,30 +4150,55 @@ export default function AdminPanel() {
                   </div>
                 </div>
 
-                <div className="as-inline-btns" style={{ marginTop: '0.85rem' }}>
-                  <button
-                    type="button"
-                    className="as-btn as-btn--danger"
-                    disabled={vaultBusy}
-                    onClick={async () => {
-                      setVaultBusy(true);
-                      setVaultMsg('');
-                      try {
-                        const res = await cmsApi.requestVaultOtp('Inbox & Receipts');
-                        setVaultOtpSent(true);
-                        setVaultOtp('');
-                        if (res?.maskedInbox) setVaultMasked(res.maskedInbox);
-                        setVaultMsg(res?.message || `Red Security Alert & 6-digit OTP sent to ${vaultMasked}.`);
-                      } catch (err) {
-                        setVaultMsg(err?.message || 'Could not send Security Alert OTP.');
-                      } finally {
-                        setVaultBusy(false);
-                      }
-                    }}
-                  >
-                    {vaultBusy ? 'Sending Red Alert OTP…' : vaultOtpSent ? 'Resend Red Alert & 6-Digit OTP' : 'Send Red Alert & 6-Digit OTP'}
-                  </button>
-                </div>
+                <form
+                  onSubmit={handleVaultPasswordUnlock}
+                  style={{ display: 'grid', gap: '0.65rem', marginTop: '0.95rem', maxWidth: '460px' }}
+                  autoComplete="off"
+                >
+                  <input
+                    type="email"
+                    className="as-input"
+                    placeholder="Enter admin email"
+                    autoComplete="off"
+                    value={vaultEmail}
+                    onChange={(e) => setVaultEmail(e.target.value)}
+                  />
+                  <input
+                    type="password"
+                    className="as-input"
+                    placeholder="Enter admin password"
+                    autoComplete="new-password"
+                    value={vaultPassword}
+                    onChange={(e) => setVaultPassword(e.target.value)}
+                  />
+                  <div className="as-inline-btns">
+                    <button type="submit" className="as-btn as-btn--primary" disabled={vaultBusy}>
+                      {vaultBusy ? 'Unlocking…' : 'Unlock Inbox & Receipts'}
+                    </button>
+                    <button
+                      type="button"
+                      className="as-btn as-btn--danger"
+                      disabled={vaultBusy}
+                      onClick={async () => {
+                        setVaultBusy(true);
+                        setVaultMsg('');
+                        try {
+                          const res = await cmsApi.requestVaultOtp('Inbox & Receipts');
+                          setVaultOtpSent(true);
+                          setVaultOtp('');
+                          if (res?.maskedInbox) setVaultMasked(res.maskedInbox);
+                          setVaultMsg(res?.message || `Red Security Alert & 6-digit OTP sent to ${vaultMasked}.`);
+                        } catch (err) {
+                          setVaultMsg(err?.message || 'Could not send Security Alert OTP.');
+                        } finally {
+                          setVaultBusy(false);
+                        }
+                      }}
+                    >
+                      {vaultBusy ? 'Sending OTP…' : vaultOtpSent ? 'Resend OTP' : 'Or Unlock with Email OTP'}
+                    </button>
+                  </div>
+                </form>
 
                 {vaultOtpSent && (
                   <div className="as-inline-add" style={{ marginTop: '0.9rem' }}>

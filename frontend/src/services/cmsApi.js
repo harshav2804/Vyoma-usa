@@ -145,6 +145,11 @@ export const cmsApi = {
       method: 'POST',
       body: JSON.stringify({ otp }),
     }),
+  verifyVaultPassword: (email, password) =>
+    apiRequest('/auth/vault-password/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
   changePrimaryEmailWithOtp: (newEmail, otp) =>
     apiRequest('/auth/security/change-email', {
       method: 'POST',

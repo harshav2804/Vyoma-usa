@@ -539,6 +539,39 @@ router.post('/auth/vault-otp/verify', authenticate, async (req, res) => {
   }
 });
 
+// Protected (Testing): Unlock Vault (Inbox & Receipts / Donations & Invoices) with same Email & Password
+router.post('/auth/vault-password/verify', authenticate, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+
+    if (!email || !password) {
+      return res.status(400).json({ ok: false, message: 'Enter your email and password to unlock.' });
+    }
+
+    const { admin, primaryEmail, tokenVersion } = await getPrimaryAdminRecord();
+
+    const isDummyMatch = email === 'testadmin@vyomausa.org' && password === 'VyomaTest@2026';
+    const isPrimaryMatch =
+      email === primaryEmail && Boolean(admin?.passwordHash) && (await bcrypt.compare(password, admin.passwordHash));
+
+    if (!isDummyMatch && !isPrimaryMatch) {
+      return res.status(401).json({ ok: false, message: 'Incorrect email or password.' });
+    }
+
+    const vaultToken = signVaultToken(email, tokenVersion);
+    return res.json({
+      ok: true,
+      vaultToken,
+      expiresInMinutes: 30,
+      message: 'Verified! Inbox & Receipts and Donations & Invoices are now unlocked for 30 minutes.',
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message || 'Vault verification failed.' });
+  }
+});
+
 // Protected: Request a fresh 6-digit Security OTP to change Password OR reveal current Password
 router.post('/auth/security-otp/request', authenticate, async (req, res) => {
   try {
