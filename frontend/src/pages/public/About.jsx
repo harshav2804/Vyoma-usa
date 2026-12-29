@@ -29,6 +29,9 @@ export default function About() {
   const PATRONS = withName(content.patrons);
   const [showAllPatrons, setShowAllPatrons] = useState(false);
   const PATRON_PREVIEW = 12;
+  const [showAllFounders, setShowAllFounders] = useState(false);
+  const FOUNDER_PREVIEW = 8;
+  const visibleFounders = showAllFounders ? FOUNDING_MEMBERS : FOUNDING_MEMBERS.slice(0, FOUNDER_PREVIEW);
   const visiblePatrons = showAllPatrons ? PATRONS : PATRONS.slice(0, PATRON_PREVIEW);
   const GOVERNANCE_PILLARS = [
     {
@@ -149,7 +152,7 @@ export default function About() {
 
           {FOUNDING_MEMBERS.length > 0 && (
           <div className="vy-leaders-grid">
-            {FOUNDING_MEMBERS.map((member, idx) => (
+            {visibleFounders.map((member, idx) => (
               <BlurReveal key={member.id || `${member.name}-${idx}`} delay={Math.min(idx, 7) * 70} className="vy-don-steps__cell">
                 <StarBorderCard className="vy-path-star">
                   <SpotlightCard className="vy-leader-card">
@@ -166,6 +169,18 @@ export default function About() {
               </BlurReveal>
             ))}
           </div>
+          )}
+          {FOUNDING_MEMBERS.length > FOUNDER_PREVIEW && (
+            <div className="vy-show-more-wrap">
+              <button
+                type="button"
+                className="vy-show-more"
+                aria-expanded={showAllFounders}
+                onClick={() => setShowAllFounders((v) => !v)}
+              >
+                {showAllFounders ? 'Show fewer members' : `Show all ${FOUNDING_MEMBERS.length} founding members`}
+              </button>
+            </div>
           )}
 
           {PATRONS.length > 0 && (

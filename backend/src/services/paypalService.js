@@ -40,6 +40,7 @@ async function getAccessToken() {
       'Content-Type': 'application/x-www-form-urlencoded',
     },
     body: 'grant_type=client_credentials',
+    signal: AbortSignal.timeout(10000),
   });
 
   const data = await res.json();
@@ -100,6 +101,7 @@ async function createPayPalOrder({
       ],
       application_context: applicationContext,
     }),
+    signal: AbortSignal.timeout(12000),
   });
 
   const data = await res.json();
@@ -109,6 +111,32 @@ async function createPayPalOrder({
 
   const approveLink = (data.links || []).find((l) => l.rel === 'approve')?.href || '';
   return { ...data, approveUrl: approveLink };
+}
+
+// Reads an order that PayPal has already captured (donor refreshed the page, or our first reply was lost)
+async function getPayPalOrder(orderId) {
+  const cfg = getPayPalConfig();
+  const token = await getAccessToken();
+  const res = await fetch(`${cfg.baseUrl}/v2/checkout/orders/${encodeURIComponent(orderId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(10000),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || 'Failed to read PayPal order');
+  return data;
+}
+
+// Current state of one payment: PENDING, COMPLETED, DECLINED, FAILED, REFUNDED…
+async function getPayPalCapture(captureId) {
+  const cfg = getPayPalConfig();
+  const token = await getAccessToken();
+  const res = await fetch(`${cfg.baseUrl}/v2/payments/captures/${encodeURIComponent(captureId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(10000),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || 'Failed to read PayPal payment');
+  return data;
 }
 
 async function capturePayPalOrder(orderId) {
@@ -121,11 +149,17 @@ async function capturePayPalOrder(orderId) {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
+    signal: AbortSignal.timeout(20000),
   });
 
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data.message || data.details?.[0]?.description || 'Failed to capture PayPal payment');
+    const issue = data.details?.[0]?.issue || '';
+    if (issue === 'ORDER_ALREADY_CAPTURED') return getPayPalOrder(orderId);
+    if (issue === 'INSTRUMENT_DECLINED') {
+      throw new Error('Your card or bank declined this payment, so no donation was made. Please try another card or PayPal.');
+    }
+    throw new Error(data.details?.[0]?.description || data.message || 'Failed to capture PayPal payment');
   }
 
   return data;
@@ -135,5 +169,6 @@ module.exports = {
   getPayPalConfig,
   createPayPalOrder,
   capturePayPalOrder,
+  getPayPalCapture,
 };
 

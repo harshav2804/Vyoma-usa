@@ -305,7 +305,7 @@ export default function MatchingDonations() {
                   <h3>Don’t see your company?</h3>
                   <p className="mwiz-box__sub">
                     Enter your employer’s name below — any U.S. company offering 501(c)(3) matching can match gifts to{' '}
-                    <strong>{ORG.legalName}</strong>.
+                    <strong>{ORG.legalName}</strong>
                   </p>
                   <input
                     type="text"

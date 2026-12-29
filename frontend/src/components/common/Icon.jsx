@@ -110,6 +110,12 @@ const PATHS = {
     </>
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  upload: (
+    <>
+      <path d="M12 15V4M7.5 8.5L12 4l4.5 4.5" />
+      <path d="M4 15v4a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4" />
+    </>
+  ),
   close: <path d="M6 6l12 12M18 6L6 18" />,
   up: <path d="M12 19V5M6 11l6-6 6 6" />,
 };

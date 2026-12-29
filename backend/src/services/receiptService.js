@@ -35,6 +35,17 @@ function resolveLogoPath() {
   return null;
 }
 
+// The PDF's built-in Helvetica only covers basic Latin, so names such as Śāstrī or शास्त्री would print as
+// garbage. Shobhika (already shipped with the website) covers IAST diacritics and Devanagari.
+const UNICODE_FONT_CANDIDATES = ['public', 'build'].map((dir) =>
+  path.join(__dirname, '..', '..', '..', 'frontend', dir, 'assets', 'fonts', 'Shobhika-Bold.otf')
+);
+const needsUnicodeFont = (text) => /[^\u0000-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D]/.test(String(text));
+
+function resolveUnicodeFontPath() {
+  return UNICODE_FONT_CANDIDATES.find((p) => fs.existsSync(p)) || null;
+}
+
 function resolveSignaturePath() {
   for (const p of SIGNATURE_CANDIDATES) {
     if (fs.existsSync(p)) return p;
@@ -95,12 +106,16 @@ function numberToUsdWords(amount) {
 }
 
 function formatReceiptDate(input) {
-  const d = new Date(input || Date.now());
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mmm = months[d.getMonth()];
-  const yy = String(d.getFullYear()).slice(-2);
-  return `${dd}-${mmm}-${yy}`;
+  // Always the U.S. (Michigan) calendar date: the server clock is UTC, which would date a
+  // Dec 31 evening gift as Jan 1 and put it in the wrong tax year.
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Detroit',
+    day: '2-digit',
+    month: 'short',
+    year: '2-digit',
+  }).formatToParts(new Date(input || Date.now()));
+  const get = (type) => parts.find((p) => p.type === type)?.value || '';
+  return `${get('day')}-${get('month')}-${get('year')}`;
 }
 
 /**
@@ -239,7 +254,7 @@ function generateDonationReceiptPdf(donation) {
       // Divider
       doc.moveTo(44, 222).lineTo(W - 44, 222).lineWidth(0.8).strokeColor(SKY).stroke();
 
-      // 4. Donor Acknowledgment Card ("Received with heartful thanks from")
+      // 4. Donor Acknowledgment Card ("Received with heartfelt thanks from")
       const cardY = 234;
       const cardH = 200;
       doc.roundedRect(44, cardY, W - 88, cardH, 10).fillAndStroke(TINT, SKY);
@@ -248,15 +263,18 @@ function generateDonationReceiptPdf(donation) {
         .fillColor(ROYAL)
         .font('Helvetica-BoldOblique')
         .fontSize(11)
-        .text('Received with heartful thanks from', 60, cardY + 14, { lineBreak: false });
+        .text('Received with heartfelt thanks from', 60, cardY + 14, { lineBreak: false });
 
       const drawFieldRow = (label, value, yPos, maxLines = 1) => {
         doc.fillColor(MUTED).font('Helvetica-Bold').fontSize(9.5).text(label, 60, yPos, { width: 132, lineBreak: false });
-        doc
-          .fillColor(INK)
-          .font('Helvetica-Bold')
-          .fontSize(10.5)
-          .text(value, 194, yPos - 1, { width: W - 254, height: maxLines * 15, ellipsis: true });
+        const unicodeFont = needsUnicodeFont(value) ? resolveUnicodeFontPath() : null;
+        const width = W - 254;
+        const room = (maxLines > 1 ? 27 : 14) + (unicodeFont ? 7 : 0);
+        doc.fillColor(INK).font(unicodeFont || 'Helvetica-Bold');
+        // Shrink long names and addresses to fit: a tax receipt should never cut them short
+        let size = 10.5;
+        while (size > 6 && doc.fontSize(size).heightOfString(value, { width }) > room) size -= 0.5;
+        doc.fontSize(size).text(value, 194, yPos - (unicodeFont ? 5 : 1), { width, height: room + 1, ellipsis: true });
         const lineY = yPos + (maxLines > 1 ? 26 : 14);
         doc
           .moveTo(194, lineY)
@@ -325,7 +343,7 @@ function generateDonationReceiptPdf(donation) {
       );
       drawCheckRow(
         isCheque,
-        'Cheque (Cheque No. ............................................) (Subject to Realisation)',
+        'Cheque (Cheque No. ............................................) (Subject to Realization)',
         '',
         payY + 56
       );
@@ -352,7 +370,7 @@ function generateDonationReceiptPdf(donation) {
         .font('Helvetica-Bold')
         .fontSize(9.8)
         .text(
-          'We hereby state that the Organisation did not provide any goods or services for donation.',
+          'We hereby state that the Organization did not provide any goods or services for donation.',
           58,
           irsY + 12,
           { width: W - 116 }
@@ -455,6 +473,13 @@ function generateDonationReceiptPdf(donation) {
   });
 }
 
+const escapeHtml = (value) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
 /**
  * Sends a branded Thank-You email with the official 501(c)(3) PDF receipt attached.
  * Gracefully skips if email is not yet configured.
@@ -470,21 +495,46 @@ async function sendThankYouEmail(donation, pdfBuffer) {
     maximumFractionDigits: 2,
   })} ${donation.currency || 'USD'}`;
 
+  const txRef = donation.paypalCaptureId || donation.zelleReference || donation.paypalOrderId || '—';
+  const dateStr = formatReceiptDate(donation.createdAt);
+  const donorName = String(donation.donorName || 'Friend').trim();
+
+  const text = [
+    `Namaste ${donorName}, thank you!`,
+    ``,
+    `We are deeply grateful for your generous contribution of ${amountStr} toward teaching Sanskrit to learners of all ages worldwide.`,
+    ``,
+    `Receipt Number: ${donation.receiptNumber}`,
+    `Date: ${dateStr}`,
+    `Amount: ${amountStr}`,
+    `Transaction Reference: ${txRef}`,
+    `Tax Status: 501(c)(3) Public Charity, EIN ${ORG_INFO.ein}`,
+    ``,
+    `Your official PDF tax-deductible donation receipt is attached. The Organization did not provide any goods or services for donation.`,
+    ``,
+    `With warmest gratitude,`,
+    `${ORG_INFO.signatory}`,
+    `For ${ORG_INFO.legalName}`,
+    `${ORG_INFO.websiteUrl} | ${ORG_INFO.phone}`,
+  ].join('\n');
+
   const html = `
-    <div style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto; border: 1px solid #d7e7f7; border-radius: 14px; overflow: hidden;">
-      <div style="background: #0756A6; color: #FFFFFF; padding: 26px 28px;">
-        <p style="margin: 0 0 6px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #87BDE9;">Vyoma Sanskrit E-Learning Inc. · 501(c)(3)</p>
-        <h1 style="margin: 0; font-size: 24px;">Namaste ${donation.donorName || 'Friend'}, Thank You!</h1>
+    <div style="font-family: 'Source Sans 3', 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 3px solid #C9922A; border-radius: 14px; overflow: hidden;">
+      <div style="background: #093B6B; color: #FFFFFF; padding: 26px 28px; text-align: center;">
+        <p style="margin: 0 0 6px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #E6EEF5;">Vyoma Sanskrit E-Learning Inc. · 501(c)(3)</p>
+        <h1 style="margin: 0; font-size: 24px; color: #FFFFFF;">Namaste ${escapeHtml(donorName)}, Thank You!</h1>
+        <div style="width: 72px; height: 3px; background: #C9922A; margin: 14px auto 0; font-size: 0; line-height: 0;">&nbsp;</div>
       </div>
       <div style="padding: 26px 28px; color: #16324f; line-height: 1.65; background: #FFFFFF;">
-        <p>Received with heartful thanks — we are deeply grateful for your generous contribution of <strong style="color: #0756A6;">${amountStr}</strong> (Dollars ${numberToUsdWords(donation.amount)}) toward teaching Sanskrit to learners of all ages worldwide.</p>
+        <p>Received with heartfelt thanks — we are deeply grateful for your generous contribution of <strong style="color: #0756A6;">${amountStr}</strong> (Dollars ${numberToUsdWords(donation.amount)}) toward teaching Sanskrit to learners of all ages worldwide.</p>
         <div style="background: #F5FAFF; border: 1px solid #87BDE9; border-radius: 10px; padding: 16px 18px; margin: 18px 0;">
           <p style="margin: 0 0 6px;"><strong>Receipt Number:</strong> ${donation.receiptNumber}</p>
+          <p style="margin: 0 0 6px;"><strong>Date:</strong> ${dateStr}</p>
           <p style="margin: 0 0 6px;"><strong>Amount:</strong> ${amountStr}</p>
-          <p style="margin: 0 0 6px;"><strong>Transaction Reference:</strong> ${donation.paypalCaptureId || donation.paypalOrderId || '—'}</p>
+          <p style="margin: 0 0 6px;"><strong>Transaction Reference:</strong> ${escapeHtml(txRef)}</p>
           <p style="margin: 0;"><strong>Tax Status:</strong> 501(c)(3) Public Charity · EIN ${ORG_INFO.ein}</p>
         </div>
-        <p>Your official <strong>single-page PDF tax-deductible donation receipt</strong> is attached to this email for your records. We hereby state that the Organisation did not provide any goods or services for donation.</p>
+        <p>Your official <strong>single-page PDF tax-deductible donation receipt</strong> is attached to this email for your records. We hereby state that the Organization did not provide any goods or services for donation.</p>
         <p style="margin-top: 22px;">With warmest gratitude,<br/><strong>${ORG_INFO.signatory}</strong><br/>For ${ORG_INFO.legalName}<br/><a href="${ORG_INFO.websiteUrl}" style="color: #2389D1;">${ORG_INFO.website}</a> · ${ORG_INFO.phone}</p>
       </div>
     </div>
@@ -496,6 +546,8 @@ async function sendThankYouEmail(donation, pdfBuffer) {
     bcc: (process.env.DONATION_NOTIFY_EMAIL || '').trim() || undefined,
     subject: `Thank You for Your Gift to Vyoma USA — Receipt #${donation.receiptNumber}`,
     html,
+    text,
+    replyTo: ORG_INFO.email,
     attachments: [
       {
         filename: `Vyoma-USA-Receipt-${donation.receiptNumber}.pdf`,
@@ -508,7 +560,84 @@ async function sendThankYouEmail(donation, pdfBuffer) {
   return { sent: true };
 }
 
+/**
+ * Tells a donor that no receipt will be issued: a Zelle request was rejected, or a pending PayPal payment failed.
+ */
+async function sendDonationNoticeEmail(donation, reason = '') {
+  if (!isEmailConfigured() || !donation.donorEmail) return { sent: false };
+
+  const isZelle = String(donation.provider || '').toLowerCase() === 'zelle';
+  const name = String(donation.donorName || 'Friend').trim();
+  const amountStr = `$${Number(donation.amount || 0).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} ${donation.currency || 'USD'}`;
+  const heading = isZelle ? 'About Your Zelle Receipt Request' : 'Your PayPal Payment Did Not Go Through';
+  const intro = isZelle
+    ? `Thank you for your support of Vyoma USA. We checked your Zelle receipt request for ${amountStr}, but could not confirm it against our bank records, so we are unable to issue a tax receipt at this time.`
+    : `Thank you for wishing to support Vyoma USA. PayPal was still processing your gift of ${amountStr} and has now told us that the payment did not go through, so no tax receipt will be issued.`;
+  const nextStep = isZelle
+    ? 'If you did send this gift, please submit the request again on our Donate page with the corrected details and your bank\'s Zelle confirmation. If you need help, just reply to this email.'
+    : 'If you would still like to give, you can try again with another card or PayPal account. If you believe this is a mistake, please reply to this email.';
+  const donateUrl = `${ORG_INFO.websiteUrl}/donate${isZelle ? '?tab=zelle' : ''}`;
+  const rows = [
+    ['Reference', donation.receiptNumber],
+    ['Amount', amountStr],
+    isZelle && donation.zelleReference ? ['Zelle confirmation', donation.zelleReference] : null,
+    isZelle && donation.zelleDate ? ['Transfer date', donation.zelleDate] : null,
+    reason ? ['Reason', reason] : null,
+  ].filter(Boolean);
+
+  const text = [
+    `Namaste ${name},`,
+    ``,
+    intro,
+    ``,
+    ...rows.map(([label, value]) => `${label}: ${value}`),
+    ``,
+    nextStep,
+    ``,
+    `Donate page: ${donateUrl}`,
+    ``,
+    `With gratitude,`,
+    ORG_INFO.legalName,
+    `${ORG_INFO.email} | ${ORG_INFO.phone}`,
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: 'Source Sans 3', 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #0F62B3; border-radius: 14px; overflow: hidden;">
+      <div style="background: #093B6B; padding: 22px 28px;">
+        <h1 style="margin: 0; font-size: 21px; color: #FFFFFF;">${heading}</h1>
+      </div>
+      <div style="padding: 24px 28px; color: #2C2C2A; line-height: 1.6; background: #FFFFFF;">
+        <p style="margin-top: 0;">Namaste ${escapeHtml(name)},</p>
+        <p>${escapeHtml(intro)}</p>
+        <div style="background: #E6EEF5; border-radius: 10px; padding: 14px 18px; margin: 18px 0;">
+          ${rows
+            .map(([label, value]) => `<p style="margin: 0 0 4px;"><strong>${label}:</strong> ${escapeHtml(value)}</p>`)
+            .join('')}
+        </div>
+        <p>${escapeHtml(nextStep)}</p>
+        <p><a href="${donateUrl}" style="color: #0F62B3; font-weight: 700;">Open the Donate page</a></p>
+        <p style="margin-bottom: 0;">With gratitude,<br/><strong>${ORG_INFO.legalName}</strong><br/>${ORG_INFO.email} · ${ORG_INFO.phone}</p>
+      </div>
+    </div>
+  `;
+
+  await sendMailSafe({
+    from: getDefaultFrom(ORG_INFO.legalName),
+    to: donation.donorEmail,
+    bcc: (process.env.DONATION_NOTIFY_EMAIL || '').trim() || undefined,
+    replyTo: ORG_INFO.email,
+    subject: `${heading} — ${donation.receiptNumber}`,
+    html,
+    text,
+  });
+  return { sent: true };
+}
+
 module.exports = {
+  sendDonationNoticeEmail,
   generateDonationReceiptPdf,
   sendThankYouEmail,
   numberToUsdWords,

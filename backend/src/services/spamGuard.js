@@ -111,7 +111,9 @@ async function evaluateSubmissionSpam({ ip, body = {}, path = '/api/submissions'
 
   // 3. Super-human instant submission (< 1.5s after form render)
   const renderedAt = Number(body.formRenderedAt || 0);
-  if (renderedAt > 0 && Date.now() - renderedAt < 1500) {
+  // (a negative age only means the visitor's phone clock runs ahead of ours, so never block on it)
+  const formAge = Date.now() - renderedAt;
+  if (renderedAt > 0 && formAge >= 0 && formAge < 1500) {
     await recordSpamBlock({ ip, path, reason: 'Submitted too fast (< 1.5s bot behavior)', payloadPreview: preview, userAgent });
     return { blocked: true, status: 429, reason: 'Please take a moment before submitting the form.' };
   }

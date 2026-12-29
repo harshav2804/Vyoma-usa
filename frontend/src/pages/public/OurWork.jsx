@@ -134,10 +134,8 @@ const ECOSYSTEM_PORTALS = [
     tag: 'Mobile Learning',
     title: 'Vyoma Sanskrit E-Learning Inc.',
     urlLabel: 'vyomausa.org · Apps',
-    href: 'https://vyomausa.org/?page_id=331',
+    href: '/apps',
     image: IMAGES.sfhMobileApp.src,
-    secondaryHref: '/apps',
-    secondaryLabel: 'View Apps Page',
     description:
       'Official Vyoma Samskrita-Seva mobile apps including Sanskritfromhome on Google Play Store and Apple iOS App Store.',
   },

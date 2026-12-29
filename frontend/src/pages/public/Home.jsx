@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Button from '../../components/common/Button';
 import Icon from '../../components/common/Icon';
 import Hero from '../../components/public/Hero';
@@ -453,21 +454,98 @@ function Community() {
   );
 }
 
+/* Searchable list of every patron / supporter. Rendered on <body> so no section can clip it. */
+function PeopleDirectory({ title, people, onClose }) {
+  const [search, setSearch] = useState('');
+  const closeRef = useRef(null);
+  const q = search.trim().toLowerCase();
+  const shown = q ? people.filter((p) => String(p.name).toLowerCase().includes(q)) : people;
+
+  useEffect(() => {
+    const opener = document.activeElement;
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    document.body.classList.add('no-scroll');
+    closeRef.current?.focus();
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.classList.remove('no-scroll');
+      opener?.focus?.({ preventScroll: true });
+    };
+  }, [onClose]);
+
+  return createPortal(
+    <div className="lux-dir-backdrop" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+      <div className="lux-dir-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="lux-dir-modal__head">
+          <div>
+            <h3>
+              {title} ({people.length})
+            </h3>
+            <p>Honoring every generous contributor sustaining Vyoma USA.</p>
+          </div>
+          <button type="button" ref={closeRef} className="lux-dir-modal__close" onClick={onClose} aria-label="Close list">
+            ×
+          </button>
+        </div>
+        <div className="lux-dir-modal__search">
+          <input
+            type="search"
+            placeholder="Search by name…"
+            aria-label="Search by name"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="lux-dir-modal__grid">
+          {shown.map((p, idx) => (
+            <div className="lux-dir-person" key={p.id || `${p.name}-${idx}`}>
+              <PersonPhoto src={p.photo} name={p.name} width={64} height={64} loading="lazy" decoding="async" />
+              <strong>{p.name}</strong>
+            </div>
+          ))}
+          {shown.length === 0 && <p className="lux-dir-empty">No one found with that name.</p>}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+function useIsSmallScreen() {
+  const query = '(max-width: 900px)';
+  const [isSmall, setIsSmall] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = () => setIsSmall(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return isSmall;
+}
+
 function PatronsAndSupporters() {
   const { content } = useSiteContent();
   const PATRONS = withName(content.patrons);
   const SUPPORTERS = withName(content.supporters);
   const patronTrackRef = useRef(null);
   const [directoryModal, setDirectoryModal] = useState(null); // null | 'patrons' | 'supporters'
-  const [dirSearch, setDirSearch] = useState('');
+  const closeDirectory = useCallback(() => setDirectoryModal(null), []);
+  const isSmall = useIsSmallScreen();
 
-  // Few supporters → one calm centred row; many → the two scrolling rows.
-  // (Scrolling a handful of names makes the same person repeat across the screen.)
-  const SUPPORTER_MARQUEE_MIN = 10;
-  const useSupporterMarquee = SUPPORTERS.length >= SUPPORTER_MARQUEE_MIN;
-  const half = Math.ceil(SUPPORTERS.length / 2);
-  const rowOne = SUPPORTERS.slice(0, half);
-  const rowTwo = SUPPORTERS.slice(half);
+  // The section keeps the same height however many supporters are added:
+  //   phone / tablet, 4+  → rows gliding slowly from right to left (one row for 4-7 people, else two)
+  //   desktop, 10+ people → two scrolling rows
+  //   fewer               → a simple centred list
+  // Only the first SUPPORTER_PREVIEW are drawn here; "View all" opens the full searchable list.
+  const SUPPORTER_PREVIEW = 30;
+  const supporterLayout =
+    isSmall && SUPPORTERS.length >= 4 ? 'glide' : !isSmall && SUPPORTERS.length >= 10 ? 'marquee' : 'static';
+  const previewSupporters = SUPPORTERS.slice(0, SUPPORTER_PREVIEW);
+  const half = Math.ceil(previewSupporters.length / 2);
+  const rowOne = previewSupporters.slice(0, half);
+  const rowTwo = previewSupporters.slice(half);
+  const glideRows = previewSupporters.length < 8 ? [previewSupporters] : [rowOne, rowTwo];
 
   const slidePatrons = (dir) => {
     const el = patronTrackRef.current;
@@ -491,11 +569,6 @@ function PatronsAndSupporters() {
       el.scrollTo({ left: Math.max(0, current - step), behavior: 'smooth' });
     }
   };
-
-  const modalList = directoryModal === 'patrons' ? PATRONS : SUPPORTERS;
-  const filteredModalList = dirSearch.trim()
-    ? modalList.filter((p) => String(p.name || '').toLowerCase().includes(dirSearch.trim().toLowerCase()))
-    : modalList;
 
   if (PATRONS.length === 0 && SUPPORTERS.length === 0) return null;
 
@@ -553,10 +626,7 @@ function PatronsAndSupporters() {
               <button
                 type="button"
                 className="lux-honor-all"
-                onClick={() => {
-                  setDirSearch('');
-                  setDirectoryModal('patrons');
-                }}
+                onClick={() => setDirectoryModal('patrons')}
               >
                 View All ({PATRONS.length})
               </button>
@@ -589,7 +659,7 @@ function PatronsAndSupporters() {
         </div>
       </div>      )}
 
-      {/* Our Supporters — one centred row when few, two counter-scrolling rows when many */}
+      {/* Our Supporters: fixed height on every screen, see supporterLayout above */}
       {SUPPORTERS.length > 0 && (
       <div className="lux-supporters" id="supporters" aria-labelledby="supporters-title">
         <div className="container">
@@ -602,7 +672,16 @@ function PatronsAndSupporters() {
           />
         </div>
 
-        {useSupporterMarquee ? (
+        {supporterLayout === 'glide' ? (
+          <div className="lux-supporters__glide">
+            {glideRows.map((row, r) => (
+              // Same calm speed however many people are in the row
+              <div key={r} style={{ '--glide-time': `${row.length * 18}s` }}>
+                <MarqueeTrack>{row.map((p, i) => renderSupporter(p, i, `g${r}`))}</MarqueeTrack>
+              </div>
+            ))}
+          </div>
+        ) : supporterLayout === 'marquee' ? (
           <div className="lux-supporters__tracks">
             <MarqueeTrack slow>{rowOne.map((p, i) => renderSupporter(p, i, 'r1'))}</MarqueeTrack>
             <MarqueeTrack slow reverse className="lux-supporters__track-two">
@@ -614,52 +693,22 @@ function PatronsAndSupporters() {
             <div className="lux-supporters__static">{SUPPORTERS.map((p, i) => renderSupporter(p, i, 'st'))}</div>
           </div>
         )}
+        {supporterLayout !== 'static' && (
+          <div className="lux-supporters__more">
+            <button type="button" className="lux-honor-all" onClick={() => setDirectoryModal('supporters')}>
+              View all {SUPPORTERS.length} supporters
+            </button>
+          </div>
+        )}
       </div>
       )}
 
-      {/* Searchable All-Patrons / All-Supporters Directory Modal */}
       {directoryModal && (
-        <div
-          className="lux-dir-backdrop"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setDirectoryModal(null)}
-        >
-          <div className="lux-dir-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="lux-dir-modal__head">
-              <div>
-                <h3>
-                  {directoryModal === 'patrons' ? 'All Patrons' : 'All Supporters'} ({modalList.length})
-                </h3>
-                <p>Honoring every generous contributor sustaining Vyoma USA.</p>
-              </div>
-              <button
-                type="button"
-                className="lux-dir-modal__close"
-                onClick={() => setDirectoryModal(null)}
-                aria-label="Close directory"
-              >
-                ×
-              </button>
-            </div>
-            <div className="lux-dir-modal__search">
-              <input
-                type="search"
-                placeholder="Search by name…"
-                value={dirSearch}
-                onChange={(e) => setDirSearch(e.target.value)}
-              />
-            </div>
-            <div className="lux-dir-modal__grid">
-              {filteredModalList.map((p, idx) => (
-                <div className="lux-dir-person" key={p.id || `${p.name}-${idx}`}>
-                  <PersonPhoto src={p.photo} name={p.name} width={64} height={64} loading="lazy" decoding="async" />
-                  <strong>{p.name}</strong>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <PeopleDirectory
+          title={directoryModal === 'patrons' ? 'All Patrons' : 'All Supporters'}
+          people={directoryModal === 'patrons' ? PATRONS : SUPPORTERS}
+          onClose={closeDirectory}
+        />
       )}
     </section>
   );
@@ -669,6 +718,8 @@ function FoundingMembers() {
   const { content } = useSiteContent();
   const FOUNDING_MEMBERS = withName(content.foundingMembers);
   if (FOUNDING_MEMBERS.length === 0) return null;
+  // Home shows the first few; the About page lists everyone, so this section never grows endlessly
+  const FOUNDER_PREVIEW = 6;
   return (
     <section className="lux-founders section" id="team" aria-labelledby="founders-title">
       <div className="lux-aurora" aria-hidden="true">
@@ -688,7 +739,7 @@ function FoundingMembers() {
         />
 
         <div className="lux-founders__grid">
-          {FOUNDING_MEMBERS.map((member, idx) => (
+          {FOUNDING_MEMBERS.slice(0, FOUNDER_PREVIEW).map((member, idx) => (
             <BlurReveal key={member.id || `${member.name}-${idx}`} delay={Math.min(idx, 7) * 80}>
               <TiltedFrame maxTilt={5} className="lux-founder-tilt">
                 <StarBorderCard className="lux-founder-star">
@@ -708,6 +759,13 @@ function FoundingMembers() {
             </BlurReveal>
           ))}
         </div>
+        {FOUNDING_MEMBERS.length > FOUNDER_PREVIEW && (
+          <div className="lux-supporters__more">
+            <a className="lux-honor-all" href="/about#leadership">
+              Meet all {FOUNDING_MEMBERS.length} founding members
+            </a>
+          </div>
+        )}
       </div>
     </section>
   );

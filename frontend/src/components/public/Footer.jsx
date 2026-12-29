@@ -112,7 +112,7 @@ export default function Footer() {
 
       <div className="lux-footer__bottom">
         <div className="container lux-footer__bottom-inner">
-          <p>© {new Date().getFullYear()} {ORG.legalName}. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {ORG.legalName} All rights reserved.</p>
           <div className="lux-footer__legal-links">
             <a href="/privacy-policy">Privacy Policy</a>
             <a href="/about#governance">501(c)(3) Governance</a>

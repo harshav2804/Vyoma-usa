@@ -16,10 +16,22 @@ const STORAGE_KEY = 'vyoma_usa_cms_content_v2';
 const AUTH_CREDS_KEY = 'vyoma_usa_admin_creds_v1';
 const AUTH_SESSION_KEY = 'vyoma_usa_admin_session_v1';
 
+const OLD_SITE_PAGES = {
+  3: '/privacy-policy',
+  233: '/courses',
+  331: '/apps',
+  229603: '/testimonials',
+  230043: '/matching-donations',
+};
+
 // Rewrite any stored /api/media/<id> origin to the current environment's MEDIA_BASE
 function normalizeMediaUrls(value) {
   if (typeof value === 'string') {
-    if (value.includes('page_id=230043')) return '/matching-donations';
+    // Links to the old WordPress site stop working once this site takes over vyomausa.org
+    if (value.includes('vyomausa.org/?page_id=')) {
+      const id = value.split('page_id=')[1].match(/^\d+/)?.[0];
+      if (OLD_SITE_PAGES[id]) return OLD_SITE_PAGES[id];
+    }
     const match = value.match(/\/api\/media\/([a-f0-9]{24})$/i);
     if (match) return `${MEDIA_BASE}${match[1]}`;
     return value;
@@ -260,7 +272,7 @@ export const DEFAULT_PORTALS = [
     tag: 'Mobile Learning',
     title: 'Vyoma Sanskrit E-Learning Inc.',
     urlLabel: 'vyomausa.org · Apps',
-    href: 'https://vyomausa.org/?page_id=331',
+    href: '/apps',
     image: IMAGES.sfhMobileApp.src,
     secondaryHref: '/apps',
     secondaryLabel: 'View Apps Page',
@@ -376,6 +388,39 @@ export function readAndCompressImage(file, maxWidth = 1200, quality = 0.82) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+/**
+ * Shrinks a photo before it is uploaded (max 1600px), so many large phone photos never make pages slow.
+ * Keeps the original when it is already small, is an SVG / GIF, or cannot be read by the browser.
+ */
+export async function shrinkPhoto(file, maxSide = 1600) {
+  if (!/^image\/(jpeg|png|webp)$/i.test(file?.type || '')) return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = url;
+    });
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    if (scale === 1 && file.size < 350 * 1024) return file;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    // WebP keeps transparent logos transparent
+    const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.82));
+    if (!blob || blob.size >= file.size) return file;
+    const ext = blob.type.split('/')[1].replace('jpeg', 'jpg');
+    return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}.${ext}`, { type: blob.type });
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 const SiteContentContext = createContext(null);
@@ -623,13 +668,12 @@ export function SiteContentProvider({ children }) {
   }, []);
 
   const uploadPhoto = useCallback(async (file) => {
+    // Signed-in admins always upload to the server. If that fails, show the error: embedding the photo
+    // inside the page content instead would slow the website down for every visitor.
     if (getAuthToken()) {
-      try {
-        const res = await cmsApi.uploadImage(file);
-        if (res.url) return res.url;
-      } catch {
-        // Fallback to local compressed Data URL if backend is offline
-      }
+      const res = await cmsApi.uploadImage(await shrinkPhoto(file));
+      if (!res.url) throw new Error('Image upload failed. Please try again.');
+      return res.url;
     }
     return readAndCompressImage(file);
   }, []);

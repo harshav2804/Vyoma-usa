@@ -80,7 +80,7 @@ async function apiRequest(path, options = {}) {
     });
   } catch (err) {
     if (err?.name === 'AbortError') {
-      throw new Error('Request timed out (25s). Please try again or use Email + Password sign-in.');
+      throw new Error('This is taking longer than usual. Please check your internet connection and try again.');
     }
     throw err;
   } finally {

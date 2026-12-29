@@ -3,7 +3,7 @@ import Icon from '../../components/common/Icon';
 import { CountUpNumber, ScrollProgressBar } from '../../components/common/MotionBits';
 import PayPalDonateBox, { PENDING_DONATION_KEY } from '../../components/public/PayPalDonateBox';
 import ZelleReceiptForm from '../../components/public/ZelleReceiptForm';
-import DonationThankYouModal from '../../components/public/DonationThankYouModal';
+import DonationThankYouModal, { AwardSeal } from '../../components/public/DonationThankYouModal';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { cmsApi } from '../../services/cmsApi';
 import '../../styles/donate.css';
@@ -106,6 +106,20 @@ export default function Donate() {
   const [copiedKey, setCopiedKey] = useState('');
   const [openFaq, setOpenFaq] = useState(0);
 
+  // Same celebration whether the donor paid by card (on this page) or on PayPal.
+  // A payment PayPal is still holding gets a plain notice instead: no certificate or receipt until it clears.
+  const showCompletedGift = (donation) => {
+    if (String(donation.status || 'COMPLETED').toUpperCase() !== 'COMPLETED') {
+      setReturnMessage(
+        `Thank you! PayPal is still processing your gift (reference ${donation.receiptNumber}). We will email your tax receipt once the payment clears.`
+      );
+      return;
+    }
+    setReturnMessage('');
+    setCompletedDonation(donation);
+    setShowThankYouModal(true);
+  };
+
   // Automatically finalize & capture PayPal payment when donor returns from PayPal full-screen checkout
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -145,8 +159,7 @@ export default function Donate() {
       .then((res) => {
         if (!active) return;
         if (res?.donation) {
-          setCompletedDonation(res.donation);
-          setShowThankYouModal(true);
+          showCompletedGift(res.donation);
           try {
             window.sessionStorage.removeItem(PENDING_DONATION_KEY);
           } catch {
@@ -399,64 +412,28 @@ export default function Donate() {
                   Confirming your PayPal contribution &amp; generating your official 501(c)(3) PDF receipt…
                 </div>
               ) : completedDonation ? (
-                <div className="vy-don-thanks" role="status">
-                  <span className="vy-don-thanks__sa" lang="sa">॥ धन्यवादः ॥</span>
+                <div className="vy-gift" role="status">
+                  <AwardSeal />
                   <h3>Thank You, {completedDonation.donorName}!</h3>
-                  <p className="vy-don-thanks__lead">
-                    Your generous tax-deductible gift of{' '}
+                  <p>
+                    Your gift of{' '}
                     <strong>
                       ${Number(completedDonation.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}{' '}
                       {completedDonation.currency || 'USD'}
                     </strong>{' '}
-                    has been received.
+                    has been received. Receipt <strong>{completedDonation.receiptNumber}</strong>
                   </p>
-
-                  <div className="vy-don-thanks__meta">
-                    <div>
-                      <span>Receipt Number</span>
-                      <strong>{completedDonation.receiptNumber}</strong>
-                    </div>
-                    <div>
-                      <span>Transaction ID</span>
-                      <strong>{completedDonation.paypalCaptureId || completedDonation.paypalOrderId}</strong>
-                    </div>
-                    <div>
-                      <span>501(c)(3) EIN</span>
-                      <strong>{ORG.ein}</strong>
-                    </div>
-                  </div>
-
-                  <p className="vy-don-thanks__email">
-                    {completedDonation.emailSent
-                      ? `✓ Official PDF tax receipt emailed to ${completedDonation.donorEmail}`
-                      : '✓ Official invoice saved! Download your PDF tax receipt below.'}
-                  </p>
-
-                  <div className="vy-don-thanks__actions">
-                    <a
-                      href={cmsApi.getReceiptPdfUrl(completedDonation.receiptNumber)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="dn-cta-btn"
-                    >
-                      <Icon name="award" size={16} />
-                      <span>Download Official PDF Receipt</span>
-                    </a>
-                    <button
-                      type="button"
-                      className="vy-don-thanks__again"
-                      onClick={() => setShowThankYouModal(true)}
-                    >
-                      Open Certificate &amp; Refer Friends
-                    </button>
-                    <button
-                      type="button"
-                      className="vy-don-thanks__again"
-                      onClick={() => setCompletedDonation(null)}
-                    >
-                      Make Another Gift
-                    </button>
-                  </div>
+                  <button type="button" className="vy-cert__btn" onClick={() => setShowThankYouModal(true)}>
+                    <Icon name="award" size={18} />
+                    <span>View Certificate &amp; Tax Receipt</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="vy-cert__btn vy-cert__btn--line"
+                    onClick={() => setCompletedDonation(null)}
+                  >
+                    Make Another Gift
+                  </button>
                 </div>
               ) : method === 'paypal' ? (
                 <>
@@ -488,7 +465,7 @@ export default function Donate() {
                     selectedAmount={selectedAmountNumber}
                     initialNote={urlPreFill.employer ? `Employer Matching Gift — ${urlPreFill.employer}` : ''}
                     fallbackUrl={LINKS.donate}
-                    onSuccess={(donation) => setCompletedDonation(donation)}
+                    onSuccess={showCompletedGift}
                   />
                 </>
               ) : method === 'annual' ? (
@@ -542,7 +519,7 @@ export default function Donate() {
                   <h3>Employer Matching &amp; Volunteer Hours</h3>
                   <p>
                     22+ major U.S. companies (Microsoft, Google, Apple, Cisco, Intel, RBC, and more) match donations
-                    1:1–3:1 or donate $25+/hr for volunteer time to <strong>{ORG.legalName}</strong>.
+                    1:1–3:1 or donate $25+/hr for volunteer time to <strong>{ORG.legalName}</strong>
                   </p>
                   <a href="/matching-donations" className="dn-cta-btn">
                     <span>Open Employer Matching Guide</span>

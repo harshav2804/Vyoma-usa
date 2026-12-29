@@ -36,10 +36,12 @@ const {
   getPayPalConfig,
   createPayPalOrder,
   capturePayPalOrder,
+  getPayPalCapture,
 } = require('../services/paypalService');
 const {
   generateDonationReceiptPdf,
   sendThankYouEmail,
+  sendDonationNoticeEmail,
 } = require('../services/receiptService');
 const { isEmailConfigured, getDefaultFrom, sendMailSafe } = require('../services/mailer');
 const {
@@ -92,16 +94,20 @@ async function warmCachesOnStartup() {
     refreshContentCacheWithEdmingle();
   });
 
+  startPendingPayPalChecks();
+
   if (!isDbConnected()) return;
   try {
     const t0 = Date.now();
     const doc = await SiteContent.findOne({ key: 'main' }).lean();
     setContentCache('mongodb-atlas', doc ? doc.data : null);
 
-    const assets = await MediaAsset.find({}).lean();
+    // Stream newest images one at a time and stop at the cache cap, so a large photo library
+    // cannot exhaust the server's memory at startup.
     let warmed = 0;
-    for (const asset of assets) {
+    for await (const asset of MediaAsset.find({}).sort({ _id: -1 }).lean().cursor()) {
       if (!asset.data) continue;
+      if (mediaCacheBytes + Number(asset.size || 0) > MAX_MEDIA_CACHE_BYTES * 0.9) break;
       const buf = Buffer.isBuffer(asset.data) ? asset.data : Buffer.from(asset.data.buffer || asset.data);
       cacheMedia(asset._id, {
         mimeType: asset.mimeType || 'image/jpeg',
@@ -271,6 +277,8 @@ router.post('/auth/login', (_req, res) => {
 // -------------------- Single-Primary-Email Admin Auth (Email+OTP & Password+OTP) --------------------
 const emailOtpStore = new Map(); // key (login:<email> | sec:<purpose>) -> { hash, expiresAt, attempts, meta }
 const EMAIL_OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
+// On a hosted server the OTP must never be returned in the API reply, even if email is not configured
+const IS_HOSTED = Boolean(process.env.RENDER) || process.env.NODE_ENV === 'production';
 const DEFAULT_SUPPORT_EMAIL = (process.env.DONATION_NOTIFY_EMAIL || process.env.SMTP_USER || 'support@vyomausa.org')
   .trim()
   .toLowerCase();
@@ -299,6 +307,7 @@ async function sendAdminOtpEmail(targetInbox, code, subjectTitle = 'Your 6-Digit
   const inbox = String(targetInbox || DEFAULT_SUPPORT_EMAIL).trim().toLowerCase();
 
   if (!isEmailConfigured()) {
+    if (IS_HOSTED) throw new Error('Email is not set up on this server, so the OTP could not be sent.');
     console.log(`[Admin Security OTP] Email not configured. Test OTP for ${inbox}: ${code} (expires in 5 min)`);
     return { sent: false, devMode: true, deliveredTo: inbox };
   }
@@ -331,7 +340,7 @@ async function sendAdminOtpEmail(targetInbox, code, subjectTitle = 'Your 6-Digit
 // Public: Check admin login methods available (never exposes email address or secrets)
 router.get('/auth/email-otp/status', async (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const smtpReady = Boolean((process.env.SMTP_HOST || '').trim() && (process.env.SMTP_USER || '').trim() && (process.env.SMTP_PASS || '').trim());
+  const smtpReady = isEmailConfigured();
   const { passwordLoginEnabled } = await getPrimaryAdminRecord();
   return res.json({
     ok: true,
@@ -345,7 +354,7 @@ router.get('/auth/email-otp/status', async (_req, res) => {
 router.get('/auth/security-profile', authenticate, async (_req, res) => {
   try {
     const { primaryEmail, passwordLoginEnabled } = await getPrimaryAdminRecord();
-    const smtpReady = Boolean((process.env.SMTP_HOST || '').trim() && (process.env.SMTP_USER || '').trim() && (process.env.SMTP_PASS || '').trim());
+    const smtpReady = isEmailConfigured();
     return res.json({
       ok: true,
       primaryEmail,
@@ -362,7 +371,7 @@ router.get('/auth/security-profile', authenticate, async (_req, res) => {
 router.get('/auth/allowed-emails', authenticate, async (_req, res) => {
   try {
     const { primaryEmail } = await getPrimaryAdminRecord();
-    const smtpReady = Boolean((process.env.SMTP_HOST || '').trim() && (process.env.SMTP_USER || '').trim() && (process.env.SMTP_PASS || '').trim());
+    const smtpReady = isEmailConfigured();
     return res.json({
       ok: true,
       emails: [primaryEmail],
@@ -428,6 +437,7 @@ router.post('/auth/vault-otp/request', authenticate, async (req, res) => {
     const maskedInbox = maskSupportEmail(inbox);
 
     if (!isEmailConfigured()) {
+      if (IS_HOSTED) throw new Error('Email is not set up on this server, so the OTP could not be sent.');
       console.log(`[Vault Red Alert OTP] Email not configured. Test Vault OTP for ${section}: ${code}`);
       return res.json({
         ok: true,
@@ -951,11 +961,6 @@ router.post('/auth/email-otp/verify', async (req, res) => {
     }
 
     emailOtpStore.delete(`login:${primaryEmail}`);
-    // Auto-backfill encrypted vault if password was created before vault feature was added
-    if (!admin.passwordVaultEnc) {
-      await saveAdminFields({ passwordVaultEnc: encryptVaultPassword(password), passwordLoginEnabled: true });
-    }
-
     clearLoginAttempts(ip);
     const token = signAdminToken(primaryEmail, tokenVersion);
     return res.json({
@@ -1443,8 +1448,25 @@ router.delete('/submissions/:id', authenticate, requireVaultAccess, async (req, 
 });
 
 // -------------------- PayPal Donations, Invoice Storage & PDF Receipts --------------------
+// Simple per-IP limiter for public endpoints that expose or store donor files
+function createIpLimiter(max, windowMs) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const now = Date.now();
+    if (hits.size > 5000) hits.clear();
+    const ip = getClientIp(req);
+    const recent = (hits.get(ip) || []).filter((t) => now - t < windowMs);
+    if (recent.length >= max) {
+      return res.status(429).json({ ok: false, message: 'Too many requests. Please wait a few minutes and try again.' });
+    }
+    recent.push(now);
+    hits.set(ip, recent);
+    return next();
+  };
+}
+
 async function nextReceiptNumber() {
-  const year = new Date().getFullYear();
+  const year = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Detroit', year: 'numeric' }).format(new Date()));
   let seq = 1;
   if (isDbConnected()) {
     const count = await Donation.countDocuments({
@@ -1456,7 +1478,8 @@ async function nextReceiptNumber() {
     seq = (store.donations || []).length + 1;
   }
   const suffix = String(seq).padStart(4, '0');
-  const rand = String(Math.floor(10 + Math.random() * 89));
+  // Receipts are downloadable by number and contain the donor's name and address, so the number must not be guessable
+  const rand = String(crypto.randomInt(10000000, 99999999));
   return `VYOMA-${year}-${suffix}-${rand}`;
 }
 
@@ -1494,8 +1517,116 @@ router.post('/donations/paypal/create-order', async (req, res) => {
   }
 });
 
+// Builds the PDF and emails the receipt after the donor already has their answer, then records the outcome
+async function emailReceiptInBackground(saved) {
+  let emailSent = false;
+  let emailError = '';
+  try {
+    const pdfBuffer = await generateDonationReceiptPdf(saved);
+    const mailRes = await sendThankYouEmail(saved, pdfBuffer);
+    emailSent = Boolean(mailRes?.sent);
+    if (!emailSent) emailError = mailRes?.reason || '';
+  } catch (mailErr) {
+    emailError = mailErr.message || 'Email delivery failed';
+    console.warn('[Donation Receipt Email]', emailError);
+  }
+  try {
+    if (isDbConnected()) {
+      await Donation.findByIdAndUpdate(saved._id, { $set: { emailSent, emailError } });
+    } else {
+      const store = readLocalStore();
+      store.donations = (store.donations || []).map((d) => (d._id === saved._id ? { ...d, emailSent, emailError } : d));
+      writeLocalStore(store);
+    }
+  } catch (dbErr) {
+    console.warn('[Donation Receipt Email] Could not record email status:', dbErr.message);
+  }
+}
+
+// Moves a donation from one status to the next. Returns null if someone else already did, so no donor is emailed twice.
+async function changeDonationStatus(id, fromStatus, patch) {
+  if (isDbConnected()) {
+    return Donation.findOneAndUpdate({ _id: id, status: fromStatus }, { $set: patch }, { new: true }).lean();
+  }
+  const store = readLocalStore();
+  const idx = (store.donations || []).findIndex((d) => String(d._id) === String(id) && d.status === fromStatus);
+  if (idx < 0) return null;
+  store.donations[idx] = { ...store.donations[idx], ...patch };
+  writeLocalStore(store);
+  return store.donations[idx];
+}
+
+// Emails the donor that no receipt will be issued, and records that they were told
+async function notifyDonorNoReceipt(donation, status, reason) {
+  try {
+    const mailRes = await sendDonationNoticeEmail(donation, reason);
+    if (!mailRes.sent) return false;
+    await changeDonationStatus(donation._id, status, { noticeSent: true });
+    return true;
+  } catch (err) {
+    console.warn('[Donation Notice Email]', err.message);
+    return false;
+  }
+}
+
+// PayPal can hold a payment (eCheck, bank or fraud review) for minutes or days. Ask PayPal about each one that is
+// still pending: once the money arrives the tax receipt goes out, and if it fails the donor is told.
+let pendingCheck = null;
+function checkPendingPayPal() {
+  if (!pendingCheck) {
+    pendingCheck = runPendingPayPalCheck()
+      .catch((err) => console.warn('[PayPal Pending]', err.message))
+      .finally(() => {
+        pendingCheck = null;
+      });
+  }
+  return pendingCheck;
+}
+
+async function runPendingPayPalCheck() {
+  if (!getPayPalConfig().enabled) return;
+  const pending = isDbConnected()
+    ? await Donation.find({ provider: 'paypal', status: 'PENDING' }).lean()
+    : (readLocalStore().donations || []).filter((d) => d.provider === 'paypal' && d.status === 'PENDING');
+
+  for (const donation of pending) {
+    if (!donation.paypalCaptureId) continue;
+    try {
+      const capture = await getPayPalCapture(donation.paypalCaptureId);
+      const status = String(capture.status || '').toUpperCase();
+      if (status === 'COMPLETED') {
+        const saved = await changeDonationStatus(donation._id, 'PENDING', {
+          status,
+          verifiedBy: 'PayPal (automatic)',
+          verifiedAt: new Date(),
+        });
+        if (saved && !saved.emailSent && saved.donorEmail !== 'donor@vyomausa.org') await emailReceiptInBackground(saved);
+      } else if (['DECLINED', 'FAILED', 'REFUNDED'].includes(status)) {
+        const statusReason = status === 'REFUNDED' ? 'The payment was refunded.' : 'PayPal could not complete the payment.';
+        const saved = await changeDonationStatus(donation._id, 'PENDING', { status, statusReason });
+        if (saved && status !== 'REFUNDED' && saved.donorEmail !== 'donor@vyomausa.org') {
+          await notifyDonorNoReceipt(saved, status, '');
+        }
+      }
+    } catch (err) {
+      console.warn(`[PayPal Pending] ${donation.receiptNumber}: ${err.message}`); // stays pending, tried again next time
+    }
+  }
+}
+
+let pendingTimer = null;
+function startPendingPayPalChecks() {
+  checkPendingPayPal();
+  if (pendingTimer) return;
+  pendingTimer = setInterval(checkPendingPayPal, 10 * 60 * 1000);
+  pendingTimer.unref();
+}
+
+const capturesInFlight = new Set(); // orderIds being captured now, so a double click never records a gift twice
+
 // Public: Capture PayPal Order, store official invoice in MongoDB Atlas, and email PDF Thank-You receipt
 router.post('/donations/paypal/capture-order', async (req, res) => {
+  let lockedOrderId = '';
   try {
     const orderId = String(req.body?.orderId || '').trim();
     const donorNameInput = String(req.body?.donorName || '').trim();
@@ -1508,22 +1639,37 @@ router.post('/donations/paypal/capture-order', async (req, res) => {
       return res.status(400).json({ ok: false, message: 'PayPal orderId is required.' });
     }
 
+    for (let i = 0; i < 40 && capturesInFlight.has(orderId); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    if (capturesInFlight.has(orderId)) {
+      return res.status(409).json({ ok: false, message: 'Your payment is still being confirmed. Please wait a moment and refresh.' });
+    }
+    capturesInFlight.add(orderId);
+    lockedOrderId = orderId;
+
     // Idempotency check — if already captured & stored, return existing receipt
-    if (isDbConnected()) {
-      const existing = await Donation.findOne({ paypalOrderId: orderId }).lean();
-      if (existing) {
-        return res.json({
-          ok: true,
-          donation: existing,
-          receiptUrl: `/api/donations/${encodeURIComponent(existing.receiptNumber)}/receipt.pdf`,
-        });
-      }
+    const existing = isDbConnected()
+      ? await Donation.findOne({ paypalOrderId: orderId }).lean()
+      : (readLocalStore().donations || []).find((d) => d.paypalOrderId === orderId);
+    if (existing) {
+      return res.json({
+        ok: true,
+        donation: existing,
+        receiptUrl: `/api/donations/${encodeURIComponent(existing.receiptNumber)}/receipt.pdf`,
+      });
     }
 
     const captureData = await capturePayPalOrder(orderId);
     const pu = captureData?.purchase_units?.[0];
     const capture = pu?.payments?.captures?.[0];
-    const status = capture?.status || captureData?.status || 'COMPLETED';
+    const status = String(capture?.status || captureData?.status || 'COMPLETED').toUpperCase();
+    if (['DECLINED', 'FAILED', 'VOIDED'].includes(status)) {
+      return res.status(402).json({
+        ok: false,
+        message: 'Your card or bank declined this payment, so no donation was made. Please try another card or PayPal.',
+      });
+    }
     const capturedAmount = Number(capture?.amount?.value || req.body?.amount || 0);
     const currency = (capture?.amount?.currency_code || 'USD').toUpperCase();
     const payerName = [captureData?.payer?.name?.given_name, captureData?.payer?.name?.surname]
@@ -1571,21 +1717,6 @@ router.post('/donations/paypal/capture-order', async (req, res) => {
       emailError: '',
     };
 
-    // Generate official 501(c)(3) PDF receipt & attempt Thank-You email
-    let pdfBuffer = null;
-    try {
-      pdfBuffer = await generateDonationReceiptPdf({ ...record, createdAt: new Date() });
-      if (donorEmail) {
-        const mailRes = await sendThankYouEmail({ ...record, createdAt: new Date() }, pdfBuffer);
-        record.emailSent = Boolean(mailRes?.sent);
-        if (!mailRes?.sent && mailRes?.reason) record.emailError = mailRes.reason;
-      }
-    } catch (mailErr) {
-      record.emailSent = false;
-      record.emailError = mailErr.message || 'Email delivery failed';
-      console.warn('[Donation Receipt Email]', record.emailError);
-    }
-
     let saved = record;
     if (isDbConnected()) {
       const doc = await Donation.create(record);
@@ -1597,13 +1728,20 @@ router.post('/donations/paypal/capture-order', async (req, res) => {
       writeLocalStore(store);
     }
 
+    // Tax receipt goes out only once PayPal reports the money as received (not for held / pending payments).
+    // Sent in the background so a slow mail server never delays the donor's thank-you screen.
+    const emailQueued = status === 'COMPLETED' && Boolean(donorEmail) && isEmailConfigured();
+    if (status === 'COMPLETED' && donorEmail) emailReceiptInBackground(saved);
+
     return res.status(201).json({
       ok: true,
-      donation: saved,
+      donation: { ...saved, emailQueued },
       receiptUrl: `/api/donations/${encodeURIComponent(saved.receiptNumber)}/receipt.pdf`,
     });
   } catch (err) {
     return res.status(500).json({ ok: false, message: err.message || 'Failed to capture PayPal donation' });
+  } finally {
+    if (lockedOrderId) capturesInFlight.delete(lockedOrderId);
   }
 });
 
@@ -1733,7 +1871,7 @@ router.post('/donations/zelle/claim', async (req, res) => {
 });
 
 // Public: Download official 501(c)(3) PDF Receipt by Receipt Number (strictly COMPLETED donations only)
-router.get('/donations/:receiptNumber/receipt.pdf', async (req, res) => {
+router.get('/donations/:receiptNumber/receipt.pdf', createIpLimiter(30, 10 * 60 * 1000), async (req, res) => {
   try {
     const receiptNumber = String(req.params.receiptNumber || '').trim();
     let donation = null;
@@ -1841,24 +1979,25 @@ router.post('/donations/:id/verify-zelle', authenticate, requireVaultAccess, asy
 router.post('/donations/:id/reject-zelle', authenticate, requireVaultAccess, async (req, res) => {
   try {
     const id = String(req.params.id || '').trim();
-    const reason = sanitizePlainText(req.body?.reason || 'Transfer details did not match Vyoma USA Zelle records.', 240);
-    let saved = null;
-    if (isDbConnected()) {
-      saved = await Donation.findByIdAndUpdate(
-        id,
-        { $set: { status: 'REJECTED', emailError: reason, verifiedBy: req.admin?.username || 'admin', verifiedAt: new Date() } },
-        { new: true }
-      ).lean();
-    } else {
-      const store = readLocalStore();
-      store.donations = (store.donations || []).map((d) =>
-        String(d._id) === id ? { ...d, status: 'REJECTED', emailError: reason } : d
-      );
-      writeLocalStore(store);
-      saved = store.donations.find((d) => String(d._id) === id) || null;
+    const reason =
+      sanitizePlainText(req.body?.reason, 240) || 'The transfer details did not match our Zelle records.';
+    const saved = await changeDonationStatus(id, 'PENDING_VERIFICATION', {
+      status: 'REJECTED',
+      statusReason: reason,
+      verifiedBy: req.admin?.username || 'admin',
+      verifiedAt: new Date(),
+    });
+    if (!saved) {
+      return res.status(409).json({ ok: false, message: 'This request was not found or has already been reviewed.' });
     }
-    if (!saved) return res.status(404).json({ ok: false, message: 'Donation record not found.' });
-    return res.json({ ok: true, donation: saved, message: 'Zelle request rejected. No PDF receipt will be issued.' });
+    const noticeSent = await notifyDonorNoReceipt(saved, 'REJECTED', reason);
+    return res.json({
+      ok: true,
+      donation: { ...saved, noticeSent },
+      message: noticeSent
+        ? `Zelle request rejected. ${saved.donorEmail} has been emailed the reason.`
+        : `Zelle request rejected, but the email to ${saved.donorEmail} could not be sent. Please contact them directly.`,
+    });
   } catch (err) {
     return res.status(500).json({ ok: false, message: err.message || 'Failed to reject Zelle request.' });
   }
@@ -1867,6 +2006,8 @@ router.post('/donations/:id/reject-zelle', authenticate, requireVaultAccess, asy
 // Admin: List all stored donations & total raised
 router.get('/donations', authenticate, requireVaultAccess, async (_req, res) => {
   try {
+    // Refresh held PayPal payments first, without keeping the admin waiting if PayPal is slow
+    await Promise.race([checkPendingPayPal(), new Promise((resolve) => setTimeout(resolve, 4000))]);
     let items = [];
     if (isDbConnected()) {
       items = await Donation.find().sort({ createdAt: -1 }).lean();

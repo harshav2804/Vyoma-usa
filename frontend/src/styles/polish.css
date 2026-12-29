@@ -791,3 +791,126 @@ html body .as-btn--icon:disabled {
     flex-wrap: wrap;
   }
 }
+
+/* Supporters on phones and tablets: rows glide slowly from right to left by themselves; touching a row pauses it */
+.lux-supporters__glide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html body .lux-supporters__glide .rb-marquee__track {
+  animation-duration: var(--glide-time);
+}
+
+html body .lux-supporters__glide .rb-marquee:active .rb-marquee__track {
+  animation-play-state: paused;
+}
+
+html body .lux-supporters__glide .rb-marquee__group {
+  padding-block: 0.3rem 0.5rem;
+}
+
+html body .lux-supporters__glide .lux-supporter-card {
+  width: 250px;
+  min-width: 0;
+  flex-shrink: 0;
+  margin: 0 0.65rem 0 0;
+}
+
+/* Visitors who switched motion off on their phone can slide the rows by hand instead */
+@media (prefers-reduced-motion: reduce) {
+  html body .lux-supporters__glide .rb-marquee {
+    overflow-x: auto;
+  }
+
+  .lux-supporters__glide .rb-marquee__group[aria-hidden='true'] {
+    display: none;
+  }
+}
+
+.lux-supporters__more {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.75rem;
+}
+
+.lux-supporters__more .lux-honor-all {
+  min-height: 44px;
+  padding-inline: 1.25rem;
+}
+
+.lux-dir-modal__close {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.lux-dir-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  text-align: center;
+  color: #355474;
+}
+
+html body .lux-dir-backdrop {
+  z-index: 99990;
+}
+
+@media (max-width: 640px) {
+  html body .lux-dir-modal {
+    max-height: 90dvh;
+  }
+
+  html body .lux-dir-modal__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0.9rem;
+    gap: 0.6rem;
+  }
+
+  /* iPhones zoom the whole page when a field under 16px is tapped */
+  html body :is(input, select, textarea):not([type='checkbox'], [type='radio']) {
+    font-size: 16px;
+  }
+}
+
+html body :is(.lux-supporters__glide, .lux-supporters__static) .lux-supporter-card__info h3 {
+  white-space: normal;
+}
+
+a.lux-honor-all {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+/* Phones: long placeholders must not push these cards wider than the screen */
+@media (max-width: 960px) {
+  html body .dn-refer-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html body .dn-refer-card > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html body .dn-refer-card__tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html body .mwiz-search {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  html body .lux-footer__contact-link,
+  html body .lux-footer__contact-link span {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

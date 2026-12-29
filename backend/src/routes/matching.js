@@ -31,9 +31,24 @@ function getTransporter() {
   };
 }
 
+// Links in emails may only point at our own site: the Origin header is set by the caller, so it is
+// trusted only when it matches this server, CLIENT_ORIGIN or vyomausa.org.
+function isTrustedOrigin(origin, req) {
+  try {
+    const { host, hostname } = new URL(origin);
+    if (host === req.get('host') || hostname === 'localhost') return true;
+    if (hostname === 'vyomausa.org' || hostname.endsWith('.vyomausa.org')) return true;
+    return String(process.env.CLIENT_ORIGIN || '')
+      .split(',')
+      .some((o) => o.trim().replace(/\/+$/, '') === origin.replace(/\/+$/, ''));
+  } catch {
+    return false;
+  }
+}
+
 function getSiteOrigin(req) {
   const originHeader = String(req.headers.origin || '').trim();
-  if (originHeader && /^https?:\/\//i.test(originHeader)) return originHeader.replace(/\/+$/, '');
+  if (originHeader && isTrustedOrigin(originHeader, req)) return originHeader.replace(/\/+$/, '');
   const clientEnv = String(process.env.CLIENT_ORIGIN || '').split(',')[0].trim();
   if (clientEnv && /^https?:\/\//i.test(clientEnv)) return clientEnv.replace(/\/+$/, '');
   return `${req.protocol}://${req.get('host')}`;
@@ -182,9 +197,27 @@ const MATCH_STATUS_THEMES = {
   },
 };
 
+// HR and the employee get separate emails: only HR's copy carries the private approve / decline link.
 async function sendMatchingStatusEmail(claim, origin, { isResend = false, recipients = 'hr' } = {}) {
+  if (!isEmailConfigured()) return false;
+  const jobs = [];
+  if (claim.hrEmail) jobs.push(sendMatchingEmailTo('hr', claim, origin, isResend));
+  if (claim.employeeEmail && (recipients === 'all' || !claim.hrEmail)) {
+    jobs.push(sendMatchingEmailTo('employee', claim, origin, isResend));
+  }
+  if (jobs.length === 0) return false;
+  const results = await Promise.allSettled(jobs);
+  results
+    .filter((x) => x.status === 'rejected')
+    .forEach((x) => console.warn('[Matching] Email failed:', x.reason?.message));
+  if (results[0].status === 'rejected') throw results[0].reason;
+  return Boolean(results[0].value);
+}
+
+async function sendMatchingEmailTo(audience, claim, origin, isResend) {
   const mail = getTransporter();
   if (!mail) return false;
+  const isHr = audience === 'hr';
 
   const statusKey = String(claim.status || 'PENDING_HR').toUpperCase();
   const themeKey =
@@ -204,21 +237,27 @@ async function sendMatchingStatusEmail(claim, origin, { isResend = false, recipi
     timeZone: 'America/New_York',
   });
 
-  const toList =
-    recipients === 'all'
-      ? [claim.hrEmail, claim.employeeEmail].filter(Boolean)
-      : [claim.hrEmail || claim.employeeEmail].filter(Boolean);
-  if (toList.length === 0) return false;
+  const showConfirm = isHr && theme.showConfirmBtn && Boolean(claim.confirmToken);
+  const awaitingHr = statusKey === 'PENDING_HR' || statusKey === 'SUBMITTED';
+  const heading = !isHr && awaitingHr ? 'We Have Received Your Matching Gift Request' : theme.heading;
+  const badge = !isHr && awaitingHr ? 'AWAITING HR APPROVAL' : theme.badge;
+  const introHtml =
+    !isHr && awaitingHr
+      ? `Thank you for your gift and for requesting a match. We have written to <strong>${claim.hrName || 'your HR team'}</strong> at <strong>${claim.employerName}</strong> to confirm it, and we will email you as soon as they respond. You do not need to do anything now.`
+      : theme.intro(claim);
+  const greeting = isHr ? claim.hrName || `${claim.employerName} HR / CSR Team` : claim.employeeName;
 
   const subjectPrefix = isResend ? `[${theme.label.toUpperCase()} · RESENT]` : `[${theme.label.toUpperCase()}]`;
   const subject = `${subjectPrefix} Corporate Match — ${claim.employeeName} (${claim.employerName}) [${claim.claimCode}]`;
 
   const plainText = [
     `Vyoma Sanskrit E-Learning Inc. (501(c)(3) EIN: 84-2818659)`,
-    `${theme.heading} — Status: ${theme.label}`,
+    `${heading} — Status: ${theme.label}`,
     `Updated: ${sentAtStr} ET`,
     ``,
-    `Dear ${claim.hrName || claim.employeeName || `${claim.employerName} Team`},`,
+    `Dear ${greeting},`,
+    ``,
+    introHtml.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'),
     ``,
     `Claim Reference: ${claim.claimCode}`,
     `Current Status: ${theme.label}`,
@@ -233,17 +272,17 @@ async function sendMatchingStatusEmail(claim, origin, { isResend = false, recipi
     claim.hrNote ? `HR Note: ${claim.hrNote}` : '',
     claim.adminNote ? `Vyoma Note: ${claim.adminNote}` : '',
     ``,
-    theme.showConfirmBtn && claim.confirmToken ? `Review & Confirm Link: ${confirmUrl}` : `Website: ${origin}`,
+    showConfirm ? `Review & Confirm Link: ${confirmUrl}` : `Website: ${origin}`,
     ``,
     `Questions? Reply directly to ${mail.supportEmail}.`,
   ]
-    .filter(Boolean)
+    .filter((line, i, all) => line || (i > 0 && all[i - 1]))
     .join('\n');
 
   await mail.transporter.sendMail({
     from: mail.from,
-    to: [...new Set(toList)].join(', '),
-    bcc: mail.supportEmail,
+    to: isHr ? claim.hrEmail : claim.employeeEmail,
+    bcc: isHr || !claim.hrEmail ? mail.supportEmail : undefined,
     replyTo: mail.supportEmail,
     subject,
     text: plainText,
@@ -253,14 +292,14 @@ async function sendMatchingStatusEmail(claim, origin, { isResend = false, recipi
           <p style="margin: 0 0 6px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: ${theme.kickerColor};">
             Vyoma Sanskrit E-Learning Inc. · 501(c)(3) EIN 84-2818659
           </p>
-          <h2 style="margin: 0; font-size: 21px; color: #FFFFFF;">${theme.heading}</h2>
+          <h2 style="margin: 0; font-size: 21px; color: #FFFFFF;">${heading}</h2>
         </div>
         <div style="padding: 24px 26px; background: #FFFFFF; color: #16324f; line-height: 1.6;">
           <div style="display: inline-block; padding: 5px 12px; border-radius: 999px; background: ${theme.badgeBg}; color: ${theme.badgeText}; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; margin-bottom: 14px;">
-            ${theme.badge} · ${sentAtStr} ET
+            ${badge} · ${sentAtStr} ET
           </div>
-          <p style="margin-top: 0;">Dear ${claim.hrName || `${claim.employerName} HR / CSR Team`},</p>
-          <p>${theme.intro(claim)}</p>
+          <p style="margin-top: 0;">Dear ${greeting},</p>
+          <p>${introHtml}</p>
           <table style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; background: ${theme.tableBg}; border: 1px solid ${theme.tableBorder}; border-radius: 10px;">
             <tr><td style="padding: 8px 12px; color: #4f6f92;">Status</td><td style="padding: 8px 12px; font-weight: 700; color: ${theme.accentText};">${theme.label}</td></tr>
             <tr><td style="padding: 8px 12px; color: #4f6f92;">Claim Reference</td><td style="padding: 8px 12px; font-weight: 700;">${claim.claimCode}</td></tr>
@@ -276,7 +315,7 @@ async function sendMatchingStatusEmail(claim, origin, { isResend = false, recipi
             ${claim.adminNote ? `<tr><td style="padding: 8px 12px; color: #4f6f92;">Vyoma Note</td><td style="padding: 8px 12px; font-weight: 700;">${claim.adminNote}</td></tr>` : ''}
           </table>
           ${
-            theme.showConfirmBtn && claim.confirmToken
+            showConfirm
               ? `<p>Please click the secure button below to review or confirm this corporate matching gift (no login required):</p>
                  <div style="text-align: center; margin: 22px 0;">
                    <a href="${confirmUrl}" style="display: inline-block; padding: 13px 26px; border-radius: 999px; background: ${theme.btnBg}; color: #FFFFFF; font-weight: 700; text-decoration: none;">
@@ -303,7 +342,21 @@ async function sendHrVerificationEmail(claim, origin, opts = {}) {
 }
 
 // 1. Public: Upload Matching Confirmation Screenshot / PDF Proof
-router.post('/matching-claims/proof', proofUpload.single('proof'), async (req, res) => {
+const proofHits = new Map(); // ip -> timestamps; stops one visitor from filling the database with files
+function limitProofUploads(req, res, next) {
+  const ip = getClientIp(req);
+  const now = Date.now();
+  if (proofHits.size > 5000) proofHits.clear();
+  const recent = (proofHits.get(ip) || []).filter((t) => now - t < 15 * 60 * 1000);
+  if (recent.length >= 12) {
+    return res.status(429).json({ ok: false, message: 'Too many file uploads. Please wait a few minutes and try again.' });
+  }
+  recent.push(now);
+  proofHits.set(ip, recent);
+  return next();
+}
+
+router.post('/matching-claims/proof', limitProofUploads, proofUpload.single('proof'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ ok: false, message: 'No proof file uploaded.' });
@@ -428,11 +481,16 @@ router.post('/matching-claims', async (req, res) => {
     let hrEmailSent = false;
     if (hrEmail) {
       try {
-        hrEmailSent = await sendHrVerificationEmail(saved, origin);
-        if (hrEmailSent && isDbConnected() && typeof saved.save === 'function') {
-          saved.hrEmailSent = true;
-          await saved.save();
-        }
+        const sending = sendHrVerificationEmail(saved, origin, { recipients: 'all' }).then(async (sent) => {
+          if (sent && isDbConnected() && typeof saved.save === 'function') {
+            saved.hrEmailSent = true;
+            await saved.save();
+          }
+          return sent;
+        });
+        sending.catch((e) => console.warn('[Matching] HR email failed:', e.message));
+        // Answer within 8 seconds even if the mail server is slow; the email keeps sending in the background
+        hrEmailSent = await Promise.race([sending, new Promise((resolve) => setTimeout(() => resolve(false), 8000))]);
       } catch (e) {
         console.warn('[Matching] HR email failed:', e.message);
       }
@@ -533,7 +591,7 @@ router.post('/matching-claims/confirm/:token', async (req, res) => {
 
     if (isDbConnected()) {
       updated = await MatchingClaim.findOneAndUpdate(
-        { confirmToken: token },
+        { confirmToken: token, status: { $in: ['SUBMITTED', 'PENDING_HR'] } },
         {
           $set: {
             status: nextStatus,
@@ -548,7 +606,9 @@ router.post('/matching-claims/confirm/:token', async (req, res) => {
     } else {
       const store = readLocalStore();
       const list = store.matchingClaims || [];
-      const idx = list.findIndex((c) => c.confirmToken === token);
+      const idx = list.findIndex(
+        (c) => c.confirmToken === token && ['SUBMITTED', 'PENDING_HR'].includes(c.status)
+      );
       if (idx >= 0) {
         list[idx] = { ...list[idx], status: nextStatus, hrConfirmedBy, hrTitle, hrNote, hrConfirmedAt: now.toISOString() };
         store.matchingClaims = list;
@@ -558,6 +618,15 @@ router.post('/matching-claims/confirm/:token', async (req, res) => {
     }
 
     if (!updated) {
+      const known = isDbConnected()
+        ? await MatchingClaim.findOne({ confirmToken: token }).lean()
+        : (readLocalStore().matchingClaims || []).find((c) => c.confirmToken === token);
+      if (known) {
+        return res.status(409).json({
+          ok: false,
+          message: 'This request has already been reviewed. To change it, please reply to the email or write to support@vyomausa.org.',
+        });
+      }
       return res.status(404).json({ ok: false, message: 'Confirmation link not found.' });
     }
 

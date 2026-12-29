@@ -24,6 +24,8 @@ const donationSchema = new mongoose.Schema(
     note: { type: String, default: '', trim: true },
     emailSent: { type: Boolean, default: false },
     emailError: { type: String, default: '' },
+    statusReason: { type: String, default: '', trim: true }, // why a gift was rejected or did not go through
+    noticeSent: { type: Boolean, default: false }, // donor was emailed about that
   },
   { timestamps: true }
 );

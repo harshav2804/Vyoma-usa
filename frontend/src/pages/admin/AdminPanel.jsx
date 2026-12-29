@@ -65,8 +65,8 @@ function ImagePicker({ label, value, onChange, hint }) {
       onChange(url);
       setUrlInput(url);
       setPendingFile(null);
-    } catch {
-      setErr('Image upload failed. Please try again.');
+    } catch (uploadErr) {
+      setErr(uploadErr?.message || 'Image upload failed. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -2286,6 +2286,8 @@ export default function AdminPanel() {
                       const isPending = st === 'PENDING_VERIFICATION';
                       const isRejected = st === 'REJECTED';
                       const isCompleted = st === 'COMPLETED';
+                      const isPayPalHeld = !isZelle && st === 'PENDING';
+                      const isFailed = ['FAILED', 'DECLINED', 'REFUNDED'].includes(st);
                       return (
                         <div className="as-item-card" key={d._id || d.receiptNumber}>
                           <div className="as-item-card__head">
@@ -2307,11 +2309,21 @@ export default function AdminPanel() {
                               <span
                                 className="as-pill"
                                 style={{
-                                  background: isPending ? '#FEF3C7' : isRejected ? '#FEE2E2' : '#DCFCE7',
-                                  color: isPending ? '#92400E' : isRejected ? '#991B1B' : '#166534',
+                                  background: isPending || isPayPalHeld ? '#FEF3C7' : isRejected || isFailed ? '#FEE2E2' : '#DCFCE7',
+                                  color: isPending || isPayPalHeld ? '#92400E' : isRejected || isFailed ? '#991B1B' : '#166534',
                                 }}
                               >
-                                {isPending ? 'Pending Zelle Match' : isRejected ? 'Rejected' : 'Verified · Completed'}
+                                {isPending
+                                  ? 'Pending Zelle Match'
+                                  : isPayPalHeld
+                                    ? 'Pending at PayPal'
+                                    : isRejected
+                                      ? 'Rejected'
+                                      : isFailed
+                                        ? st === 'REFUNDED'
+                                          ? 'Refunded'
+                                          : 'Payment Failed'
+                                        : 'Verified · Completed'}
                               </span>
 
                               {d.proofUrl && (
@@ -2364,9 +2376,13 @@ export default function AdminPanel() {
                                     type="button"
                                     className="as-btn as-btn--danger"
                                     onClick={async () => {
-                                      if (!window.confirm(`Reject Zelle receipt request ${d.receiptNumber}? No PDF receipt will be issued.`)) return;
+                                      const reason = window.prompt(
+                                        `Reject Zelle receipt request ${d.receiptNumber}? No receipt will be issued, and ${d.donorEmail} will be emailed this reason:`,
+                                        'The transfer details did not match our Zelle records.'
+                                      );
+                                      if (reason === null) return;
                                       try {
-                                        const res = await cmsApi.rejectZelleDonation(d._id);
+                                        const res = await cmsApi.rejectZelleDonation(d._id, reason);
                                         flash(res?.message || 'Zelle request rejected.');
                                         loadDonations();
                                       } catch (err) {
@@ -2394,7 +2410,7 @@ export default function AdminPanel() {
                                     : isPending
                                       ? 'Locked until verified'
                                       : isRejected
-                                        ? 'Blocked (Rejected)'
+                                        ? `Not issued. Reason: ${d.statusReason || 'Rejected'} (donor ${d.noticeSent ? 'emailed ✓' : 'not emailed'})`
                                         : 'Not sent'}
                                 </strong>
                               </>
@@ -2402,7 +2418,15 @@ export default function AdminPanel() {
                               <>
                                 PayPal Ref: <code>{d.paypalCaptureId || d.paypalOrderId || '—'}</code>
                                 {d.donorAddress ? ` · Address: ${d.donorAddress}` : ''} · Email Receipt:{' '}
-                                <strong>{d.emailSent ? 'Sent ✓' : 'Not sent'}</strong>
+                                <strong>
+                                  {d.emailSent
+                                    ? 'Sent ✓'
+                                    : isPayPalHeld
+                                      ? 'Sent automatically once PayPal completes the payment'
+                                      : isFailed
+                                        ? `Not issued. ${d.statusReason || ''} (donor ${d.noticeSent ? 'emailed ✓' : 'not emailed'})`
+                                        : 'Not sent'}
+                                </strong>
                               </>
                             )}
                             {d.note ? ` · Note: "${d.note}"` : ''}
