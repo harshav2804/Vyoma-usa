@@ -32,7 +32,7 @@ const CORE_AREAS = [
     primaryHref: '/courses',
     primaryLabel: 'Browse {courses} Courses',
     secondaryHref: DEFAULT_LINKS.sanskritFromHome,
-    secondaryLabel: 'SanskritFromHome.org',
+    secondaryLabel: 'Sanskrit From Home',
     secondaryExternal: true,
   },
   {
@@ -86,7 +86,7 @@ const FEATURED_PORTALS = [
   {
     num: '01',
     tag: 'E-Learning Platform',
-    title: 'Sanskritfromhome',
+    title: 'Sanskrit From Home',
     urlLabel: 'sanskritfromhome.org',
     href: 'https://www.sanskritfromhome.org/',
     image: IMAGES.sfhPlatform.src,
@@ -138,7 +138,7 @@ const ECOSYSTEM_PORTALS = [
     href: '/apps',
     image: IMAGES.sfhMobileApp.src,
     description:
-      'Official Vyoma Samskrita-Seva mobile apps including Sanskritfromhome on Google Play Store and Apple iOS App Store.',
+      'Official Vyoma Samskrita-Seva mobile apps including Sanskrit From Home on Google Play Store and Apple iOS App Store.',
   },
 ];
 
@@ -179,7 +179,7 @@ const ACTIVITIES = [
 ];
 
 const ECOSYSTEM_RIBBON = [
-  'Sanskritfromhome.org',
+  'Sanskrit From Home',
   'Vyoma Linguistic Labs',
   'Where Sanskrit',
   'Digital Sanskrit Guru',

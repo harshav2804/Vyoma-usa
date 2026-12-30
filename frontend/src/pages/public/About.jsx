@@ -41,7 +41,7 @@ export default function About() {
     },
     {
       num: '02',
-      title: 'Open $0.00 Membership',
+      title: 'Free, Open Membership',
       text: content.about.membershipStatement,
     },
     {
@@ -89,7 +89,7 @@ export default function About() {
             </Magnet>
             <Magnet>
               <a href="/join-us" className="vy-btn vy-btn--outline">
-                <span>Join Our Movement ($0.00)</span>
+                <span>Join Our Movement</span>
               </a>
             </Magnet>
           </div>

@@ -122,6 +122,8 @@ if (fs.existsSync(FRONTEND_BUILD)) {
         ? text
             .replace(/[\d,]+\+(?= unique Sanskrit courses)/g, `${stats.courses}+`)
             .replace(/[\d,]+\+(?= free online Sanskrit courses)/g, `${stats.freeCourses || stats.courses}+`)
+            .replace(/[\d,]+\+(?= committed learners)/g, `${stats.users.toLocaleString('en-US')}+`)
+            .replace(/[\d,]+\+(?= inspirational teachers)/g, `${stats.teachers}+`)
         : text;
       res.set('Cache-Control', 'no-cache');
       return res.type('text/plain; charset=utf-8').send(body);

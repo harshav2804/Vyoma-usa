@@ -29,7 +29,7 @@ const SECTIONS = [
       },
       {
         label: 'Join Us, Volunteer, Membership & Contact Forms',
-        text: 'Information you voluntarily submit (such as name, email, phone number, and message) is used exclusively to respond to your request, coordinate community programs, or register your free ($0.00) community membership.',
+        text: 'Information you voluntarily submit (such as name, email, phone number, and message) is used exclusively to respond to your request, coordinate community programs, or register your free community membership.',
       },
       {
         label: 'Operational Security & Basic Analytics',
@@ -75,7 +75,7 @@ const SECTIONS = [
         text: 'Processes online PayPal, Debit/Credit Card, and Monthly/Yearly recurring donations under PayPal’s own Privacy Statement and PCI-DSS security standards.',
       },
       {
-        label: 'Sanskritfromhome / Edmingle LMS',
+        label: 'Sanskrit From Home / Edmingle LMS',
         text: 'Powers our live catalog of free online Sanskrit courses. When you click through to enroll in a course on sanskritfromhome.org, that portal’s privacy terms apply.',
       },
       {

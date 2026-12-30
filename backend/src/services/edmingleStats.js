@@ -203,7 +203,7 @@ async function saveSnapshot(part) {
       Object.keys(part).forEach((k) => {
         set[`data.${k}`] = part[k];
       });
-      await SiteContent.updateOne({ key: SNAPSHOT_KEY }, { $set: set }, { upsert: true });
+      await SiteContent.updateOne({ key: SNAPSHOT_KEY }, { $set: set }, { upsert: true, setDefaultsOnInsert: false });
     } else {
       const store = readLocalStore();
       store.edmingle = { ...(store.edmingle || {}), ...part };

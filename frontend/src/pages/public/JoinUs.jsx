@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Icon from '../../components/common/Icon';
 import {
   AuroraBg,
@@ -25,12 +25,12 @@ const PATHWAYS = [
     id: 'membership',
     num: '01',
     label: 'Free Membership',
-    badge: '$0.00 Fee · Open to All',
+    badge: 'Free · Open to All',
     title: 'Become a Vyoma USA Member',
     summary:
-      'Membership is open to anyone without discrimination on the basis of race, sex, gender, disability, age, sexual orientation, political, veteran or religious affiliation/status and the membership fee is $0.00.',
+      'Membership is open to anyone without discrimination on the basis of race, sex, gender, disability, age, sexual orientation, political, veteran or religious affiliation/status and membership is free.',
     highlights: [
-      'Zero membership fee ($0.00) — completely open and inclusive',
+      'No membership fee — completely open and inclusive',
       'Receive updates on new Sanskrit courses, webinars & USA Tours',
       'Connect with a nationwide community of Sanskrit learners & scholars',
     ],
@@ -92,7 +92,7 @@ const PATHWAYS = [
 ];
 
 const MOVEMENT_CHIPS = [
-  'Open Membership · $0.00',
+  'Free Membership',
   'Volunteer Across the USA',
   'Host Campus & Corporate Talks',
   'Employer Matching Donations',
@@ -100,11 +100,14 @@ const MOVEMENT_CHIPS = [
   'Sanskrit for All Generations',
 ];
 
-export default function JoinUs() {
+// The page address decides which way to join is open first
+const pathwayForPath = (path) => PATHWAYS.find((p) => path === `/${p.id}`) || PATHWAYS[0];
+
+export default function JoinUs({ path = '/join-us' }) {
   const { content, liveStats } = useSiteContent();
   const ORG = content.org;
   const LINKS = content.links;
-  const [activePathway, setActivePathway] = useState('membership');
+  const [activePathway, setActivePathway] = useState(() => pathwayForPath(path).id);
   const [copied, setCopied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formRenderedAt] = useState(() => Date.now());
@@ -115,9 +118,15 @@ export default function JoinUs() {
     name: '',
     email: '',
     location: '',
-    pathway: 'Free Membership ($0.00)',
+    pathway: pathwayForPath(path).label,
     message: '',
   });
+
+  useEffect(() => {
+    const target = pathwayForPath(path);
+    setActivePathway(target.id);
+    setForm((prev) => ({ ...prev, pathway: target.label }));
+  }, [path]);
 
   const current = PATHWAYS.find((p) => p.id === activePathway) || PATHWAYS[0];
 
@@ -192,8 +201,8 @@ export default function JoinUs() {
 
           <p className="vy-join-hero__lead">
             Membership at {ORG.legalName} is open to anyone without discrimination on the basis of race, sex, gender,
-            disability, age, sexual orientation, political, veteran, or religious affiliation—with a{' '}
-            <strong>$0.00 membership fee</strong>.
+            disability, age, sexual orientation, political, veteran, or religious affiliation—and{' '}
+            <strong>membership is free</strong>.
           </p>
 
           <div className="vy-join-hero__actions">
@@ -218,7 +227,7 @@ export default function JoinUs() {
 
           <div className="vy-join-stats">
             <div>
-              <strong>$0.00</strong>
+              <strong>Free</strong>
               <span>Open Membership</span>
             </div>
             <div>
@@ -339,7 +348,7 @@ export default function JoinUs() {
                         className="vy-btn vy-btn--outline"
                         onClick={() => {
                           setSubmitted(false);
-                          setForm({ name: '', email: '', location: '', pathway: 'Free Membership', message: '' });
+                          setForm({ name: '', email: '', location: '', pathway: pathwayForPath(path).label, message: '' });
                         }}
                       >
                         Reset Form

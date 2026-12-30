@@ -11,11 +11,15 @@ import {
   STATS,
   SUPPORTERS,
 } from '../utils/constants';
-import { deepWithLiveCounts, newestStats } from '../utils/liveCounts';
+import { deepWithLiveCounts, liveStatKey, newestStats } from '../utils/liveCounts';
+import { fixSiteText } from '../utils/textFixes';
 
 const STORAGE_KEY = 'vyoma_usa_cms_content_v2';
 const AUTH_CREDS_KEY = 'vyoma_usa_admin_creds_v1';
 const AUTH_SESSION_KEY = 'vyoma_usa_admin_session_v1';
+
+const OLD_WHY_SANSKRIT_SLIDE = '6b0e51edbd291c5db1e2591d';
+const WHY_SANSKRIT_SLIDE = '/assets/images/why-sanskrit-slide.jpg';
 
 const OLD_SITE_PAGES = {
   3: '/privacy-policy',
@@ -34,8 +38,12 @@ function normalizeMediaUrls(value) {
       if (OLD_SITE_PAGES[id]) return OLD_SITE_PAGES[id];
     }
     const match = value.match(/\/api\/media\/([a-f0-9]{24})$/i);
-    if (match) return `${MEDIA_BASE}${match[1]}`;
-    return value;
+    if (match) {
+      // The old "Why Sanskrit" slide had wording mistakes; the corrected slide ships with the website
+      if (match[1] === OLD_WHY_SANSKRIT_SLIDE) return WHY_SANSKRIT_SLIDE;
+      return `${MEDIA_BASE}${match[1]}`;
+    }
+    return fixSiteText(value);
   }
   if (Array.isArray(value)) return value.map(normalizeMediaUrls);
   if (value && typeof value === 'object') {
@@ -62,7 +70,7 @@ export const DEFAULT_SEO = {
   geoRegion: 'US-MI',
   geoPlace: 'Ferndale, Michigan, USA',
   geoSummary:
-    'Vyoma Sanskrit E-Learning Inc. (EIN 84-2818659) is a 501(c)(3) non-profit public charity based in Ferndale, Michigan, USA, delivering {courses} online Sanskrit courses to 136,000+ learners worldwide.',
+    'Vyoma Sanskrit E-Learning Inc. (EIN 84-2818659) is a 501(c)(3) non-profit public charity based in Ferndale, Michigan, USA, delivering {courses} online Sanskrit courses to {learners} learners worldwide.',
 };
 
 export const THEME_FONT_OPTIONS = [
@@ -201,7 +209,7 @@ export const DEFAULT_TESTIMONIALS = [
 export const DEFAULT_APPS = [
   {
     sl: 1,
-    name: 'Sanskritfromhome',
+    name: 'Sanskrit From Home',
     displayName: 'Sanskrit From Home',
     tagline: 'Vyoma’s Official Mobile Gurukulam',
     description:
@@ -219,7 +227,7 @@ export const DEFAULT_PORTALS = [
     id: 'p1',
     num: '01',
     tag: 'E-Learning Platform',
-    title: 'Sanskritfromhome',
+    title: 'Sanskrit From Home',
     urlLabel: 'sanskritfromhome.org',
     href: 'https://www.sanskritfromhome.org/',
     image: IMAGES.sfhPlatform.src,
@@ -278,7 +286,7 @@ export const DEFAULT_PORTALS = [
     secondaryHref: '/apps',
     secondaryLabel: 'View Apps Page',
     description:
-      'Official Vyoma Samskrita-Seva mobile apps including Sanskritfromhome on Google Play Store and Apple iOS App Store.',
+      'Official Vyoma Samskrita-Seva mobile apps including Sanskrit From Home on Google Play Store and Apple iOS App Store.',
     featured: false,
   },
 ];
@@ -298,7 +306,7 @@ export const DEFAULT_SITE_CONTENT = {
       'Vyoma Sanskrit E-Learning Inc. is a U.S. 501(c)(3) non-profit educational organization dedicated to teaching Sanskrit to the public at large through modern e-learning tools, live instruction, and community outreach.',
     homeTitle: 'Rooted in Sanskrit heritage, built for every learner.',
     membershipStatement:
-      'Membership is open to anyone without discrimination on the basis of race, sex, gender, disability, age, sexual orientation, political, veteran or religious affiliation/status and the membership fee is $0.00.',
+      'Membership is open to anyone without discrimination on the basis of race, sex, gender, disability, age, sexual orientation, political, veteran or religious affiliation/status and membership is free.',
     missionImage: IMAGES.mitTalk.src,
   },
   org: { ...ORG },
@@ -316,7 +324,7 @@ export const DEFAULT_SITE_CONTENT = {
     subtitle: 'Hear directly from students, scholars & leaders across America',
     description:
       'Explore Vyoma USA’s curated video anthology featuring learners and educators sharing how Sanskrit deepens clarity of thought, connects generations, and enriches everyday life.',
-    image: mongoMedia('6b0e51edbd291c5db1e2591d'),
+    image: WHY_SANSKRIT_SLIDE,
     playlistUrl: 'https://www.youtube.com/playlist?list=PLmozlYyYE-ESTXKV5sCbribDYhNuVyLJP',
   },
   testimonials: DEFAULT_TESTIMONIALS,
@@ -899,16 +907,11 @@ export function SiteContentProvider({ children }) {
   const hydratedContent = useMemo(() => {
     const next = deepWithLiveCounts(content, liveStats, ['courses', 'edmingleStats']);
     if (!Array.isArray(next.stats)) return next;
-    const live = [
-      [/course/i, liveStats.courses],
-      [/user|learner|student/i, liveStats.users],
-      [/teacher|tutor|faculty/i, liveStats.teachers],
-    ];
     return {
       ...next,
       stats: next.stats.map((s) => {
-        const hit = live.find(([re]) => re.test(String(s?.label || '')));
-        return hit ? { ...s, value: hit[1], suffix: '+' } : s;
+        const key = liveStatKey(s?.label);
+        return key ? { ...s, value: liveStats[key], suffix: '+' } : s;
       }),
     };
   }, [content, liveStats]);

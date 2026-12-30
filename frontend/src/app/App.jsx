@@ -280,7 +280,7 @@ export default function App() {
               ) : path === '/our-work' || path.startsWith('/our-work/') ? (
                 <OurWork />
               ) : path === '/join-us' || path === '/volunteer' || path === '/membership' || path === '/contact' ? (
-                <JoinUs />
+                <JoinUs path={path} />
               ) : path === '/donate' ? (
                 <Donate />
               ) : path === '/matching-donations' || path === '/matching-donation' ? (

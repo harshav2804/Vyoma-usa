@@ -16,6 +16,7 @@ import {
 } from '../../context/SiteContentContext';
 import { cmsApi, getAuthToken, getVaultToken, setAuthToken, setVaultToken } from '../../services/cmsApi';
 import { mongoMedia } from '../../utils/constants';
+import { liveStatKey } from '../../utils/liveCounts';
 import '../../styles/admin.css';
 
 /* -------------------- Reusable Cloud Image Picker (Direct S3 / Cloud URL Paste + Upload & Crop Everywhere) -------------------- */
@@ -612,7 +613,7 @@ const TAB_GUIDE = {
     previewLabel: 'Preview About Page',
   },
   courses: {
-    desc: 'Search, add, edit full details & thumbnails, or delete any course shown in the /courses directory.',
+    desc: 'The /courses page is live from Edmingle. Here you manage the backup list shown only if Edmingle cannot be reached.',
     mode: 'draft',
     previewPath: '/courses',
     previewLabel: 'Preview Courses Page',
@@ -1488,7 +1489,7 @@ export default function AdminPanel() {
                   <div>
                     <h2>Impact Counter Strip ({(draft.stats || []).length})</h2>
                     <p className="as-muted" style={{ margin: '0.2rem 0 0', fontSize: '0.82rem' }}>
-                      First 3 counters (Unique Courses, Registered Users, Dedicated Teachers) auto-sync live from Edmingle LMS every 10 minutes.
+                      Counters labelled Courses, Users or Teachers sync live from Edmingle LMS every 5 minutes.
                     </p>
                   </div>
                   <div className="as-row-actions">
@@ -1503,11 +1504,9 @@ export default function AdminPanel() {
                           if (res?.stats) {
                             setDraft((prev) => ({
                               ...prev,
-                              stats: (prev.stats || []).map((st, i) => {
-                                if (i === 0) return { ...st, value: res.stats.courses, live: true };
-                                if (i === 1) return { ...st, value: res.stats.users, live: true };
-                                if (i === 2) return { ...st, value: res.stats.teachers, live: true };
-                                return st;
+                              stats: (prev.stats || []).map((st) => {
+                                const key = liveStatKey(st.label);
+                                return key ? { ...st, value: res.stats[key], live: true } : st;
                               }),
                             }));
                             flash(
@@ -1538,12 +1537,12 @@ export default function AdminPanel() {
                   {(draft.stats || []).map((st, idx) => (
                     <div className="as-subcard as-grid4" key={idx}>
                       <label className="as-field">
-                        <span>Number {idx < 3 ? '· Live Edmingle' : ''}</span>
+                        <span>Number {liveStatKey(st.label) ? '· Live Edmingle' : ''}</span>
                         <input
                           type="number"
                           value={st.value}
-                          disabled={idx < 3}
-                          title={idx < 3 ? 'Automatically synced live from Edmingle LMS' : ''}
+                          disabled={Boolean(liveStatKey(st.label))}
+                          title={liveStatKey(st.label) ? 'Automatically synced live from Edmingle LMS' : ''}
                           onChange={(e) =>
                             patchDraft('stats', (list) =>
                               list.map((it, i) => (i === idx ? { ...it, value: Number(e.target.value) || 0 } : it))
@@ -2924,7 +2923,7 @@ export default function AdminPanel() {
                   />
                 </label>
                 <label className="as-field">
-                  <span>Official $0.00 Open Membership Statement</span>
+                  <span>Official Free Membership Statement</span>
                   <textarea
                     rows={3}
                     value={draft.about.membershipStatement}
@@ -3132,7 +3131,13 @@ export default function AdminPanel() {
 
               <div className="as-card">
                 <div className="as-card__head">
-                  <h2>Manage Existing Courses ({(draft.courses || []).length})</h2>
+                  <div>
+                    <h2>Backup Course List ({(draft.courses || []).length} saved)</h2>
+                    <p className="as-muted" style={{ margin: '0.2rem 0 0', fontSize: '0.82rem' }}>
+                      The website shows {liveStats.coursesText} courses live from Edmingle. This saved list appears on
+                      /courses only if Edmingle cannot be reached.
+                    </p>
+                  </div>
                   <input
                     type="search"
                     className="as-input as-search-box"

@@ -131,7 +131,7 @@ export default function MatchingConfirm() {
 
               <div style={{ fontSize: '0.84rem', color: '#355474', lineHeight: 1.55 }}>
                 <strong>Recipient Charity:</strong> Vyoma Sanskrit E-Learning Inc. · U.S. IRS 501(c)(3) Non-Profit Public
-                Charity · Federal EIN <strong>84-2818659</strong> · 479, Wilson St, Ferndale, MI 48220, USA.
+                Charity · Federal EIN <strong>84-2818659</strong> · 479 Wilson St, Ferndale, MI 48220, USA.
               </div>
 
               {error && (

@@ -6,7 +6,7 @@
 - Legal Name: Vyoma Sanskrit E-Learning Inc.
 - Tax-Exempt Status: IRS 501(c)(3) Public Charity (United States)
 - Federal EIN: 84-2818659
-- Headquarters: 479, Wilson St, Ferndale, MI 48220, USA
+- Headquarters: 479 Wilson St, Ferndale, MI 48220, USA
 - Official Website: [Vyoma USA](https://vyomausa.org/)
 - Primary E-Learning Portal: [Sanskrit From Home](https://www.sanskritfromhome.org/)
 - Parent Foundation: [Vyoma Linguistic Labs Foundation](https://vyoma.org/)
@@ -21,7 +21,7 @@
 ## Key Public Pages
 - [Home](https://vyomausa.org/): Overview, live impact statistics, upcoming events, patrons, and Sanskrit wisdom.
 - [Our Work & Portals](https://vyomausa.org/our-work): E-learning platforms, community outreach, and research initiatives.
-- [Mobile Apps](https://vyomausa.org/apps): Official Sanskritfromhome iOS & Android applications.
+- [Mobile Apps](https://vyomausa.org/apps): Official Sanskrit From Home iOS & Android applications.
 - [Photo Gallery](https://vyomausa.org/gallery): USA Tours, university lectures, and family Sanskrit camps.
 - [Free Sanskrit Courses](https://vyomausa.org/courses): Live directory of 450+ free online Sanskrit courses.
 - [Learner Testimonials](https://vyomausa.org/testimonials): Stories and videos from global Sanskrit learners.

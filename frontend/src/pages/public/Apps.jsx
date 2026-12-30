@@ -21,7 +21,7 @@ import { withLiveCounts } from '../../utils/liveCounts';
 const OFFICIAL_APPS = [
   {
     sl: 1,
-    name: 'Sanskritfromhome',
+    name: 'Sanskrit From Home',
     displayName: 'Sanskrit From Home',
     tagline: 'Vyoma’s Official Mobile Gurukulam',
     description:
@@ -57,7 +57,7 @@ const ECOSYSTEM_SUITES = [
   {
     num: '03',
     eyebrow: 'Desktop & Browser',
-    title: 'SanskritFromHome.org Portal',
+    title: 'Sanskrit From Home Web Portal',
     description:
       'Experience the full desktop classroom with structured learning paths, interactive assessments, downloadable manuals, and live webinars.',
     href: DEFAULT_LINKS.sanskritFromHome,
@@ -119,7 +119,7 @@ export default function Apps() {
                   rel="noopener noreferrer"
                   className="noir-store-pill"
                 >
-                  <img src={flagship.googlePlayBadge} alt="Get Sanskritfromhome on Google Play" />
+                  <img src={flagship.googlePlayBadge} alt="Get Sanskrit From Home on Google Play" />
                 </a>
               </Magnet>
               <Magnet>
@@ -129,7 +129,7 @@ export default function Apps() {
                   rel="noopener noreferrer"
                   className="noir-store-pill"
                 >
-                  <img src={flagship.appStoreBadge} alt="Download Sanskritfromhome on the App Store" />
+                  <img src={flagship.appStoreBadge} alt="Download Sanskrit From Home on the App Store" />
                 </a>
               </Magnet>
             </div>
@@ -170,7 +170,7 @@ export default function Apps() {
                       <div className="noir-device__footer">
                         <div>
                           <small>FLAGSHIP · SL. NO 01</small>
-                          <strong>Sanskritfromhome</strong>
+                          <strong>Sanskrit From Home</strong>
                         </div>
                         <span className="noir-device__platforms">iOS · Android</span>
                       </div>

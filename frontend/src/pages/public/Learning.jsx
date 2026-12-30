@@ -11,6 +11,7 @@ import {
 } from '../../components/common/MotionBits';
 import { useSiteContent } from '../../context/SiteContentContext';
 import { cmsApi } from '../../services/cmsApi';
+import { fixCourseText } from '../../utils/textFixes';
 
 export default function Learning() {
   const { content, liveStats } = useSiteContent();
@@ -25,7 +26,7 @@ export default function Learning() {
         .getLiveFreeCourses()
         .then((res) => {
           if (!Array.isArray(res?.items) || res.items.length === 0) throw new Error('No live courses yet');
-          if (active) setLiveFreeCourses(res.items);
+          if (active) setLiveFreeCourses(res.items.map(fixCourseText));
         })
         .catch(() => {
           // The server may still be waking up: show the saved list and keep trying for the live one
@@ -43,7 +44,7 @@ export default function Learning() {
   }, []);
 
   const isLive = Boolean(liveFreeCourses);
-  const savedCourses = content.courses || [];
+  const savedCourses = useMemo(() => (content.courses || []).map(fixCourseText), [content.courses]);
   const COURSES = liveFreeCourses || savedCourses;
   // The saved backup list is incomplete, so its size is never shown as the course count
   const freeCount = isLive ? liveFreeCourses.length : liveStats.freeCourses;
@@ -390,7 +391,7 @@ export default function Learning() {
                         <div className="lux-crs-card__foot">
                           <div className="lux-crs-card__stats">
                             {course.lectures && <span>{course.lectures} Lectures</span>}
-                            {course.duration && <span>{course.duration} hrs</span>}
+                            {course.duration && <span>{course.duration} {Number(course.duration) === 1 ? 'hr' : 'hrs'}</span>}
                           </div>
                           {course.url && (
                             <a

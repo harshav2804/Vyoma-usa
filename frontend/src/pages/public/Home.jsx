@@ -190,7 +190,7 @@ function About() {
             </p>
             <p className="lux-about__body">
               We connect learners, teachers, and scholars worldwide—carrying forward an ancient language tradition with
-              modern digital access, academic rigor, and open community membership ($0.00 fee).
+              modern digital access, academic rigor, and free, open community membership.
             </p>
           </BlurReveal>
 
@@ -936,9 +936,9 @@ const HERITAGE_TRIAD = [
   {
     sa: 'संस्कारः',
     en: 'The Values',
-    text: 'Youth camps, university talks, and $0.00 open community membership.',
+    text: 'Youth camps, university talks, and free, open community membership.',
     href: '/join-us',
-    cta: 'Join Movement',
+    cta: 'Join the Movement',
   },
 ];
 

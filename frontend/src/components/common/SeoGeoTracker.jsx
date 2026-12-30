@@ -110,7 +110,7 @@ export default function SeoGeoTracker({ path, isAdminRoute }) {
         areaServed: 'US',
         address: {
           '@type': 'PostalAddress',
-          streetAddress: '479, Wilson St',
+          streetAddress: '479 Wilson St',
           addressLocality: 'Ferndale',
           addressRegion: 'MI',
           postalCode: '48220',

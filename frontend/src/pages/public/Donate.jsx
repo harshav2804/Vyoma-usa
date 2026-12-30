@@ -213,7 +213,7 @@ export default function Donate() {
       num: '03',
       icon: 'phone',
       title: 'Mobile Apps & Study Tools',
-      text: 'Keeps the Sanskritfromhome iOS & Android apps and open digital repositories free and modern for daily learners.',
+      text: 'Keeps the Sanskrit From Home iOS & Android apps and open digital repositories free and modern for daily learners.',
     },
     {
       num: '04',
@@ -327,7 +327,7 @@ export default function Donate() {
             {/* Balanced Left-Column Philanthropy & Trust Card */}
             <div className="dn-steward-card">
               <div className="dn-steward-card__verse">
-                <span lang="sa">विद्या दानं परमं दानम्</span>
+                <span lang="sa">विद्यादानं परमं दानम्</span>
                 <p>“The gift of learning is the highest of all gifts.”</p>
               </div>
               <div className="dn-steward-card__rows">
@@ -347,7 +347,7 @@ export default function Donate() {
               <div className="dn-steward-card__foot">
                 <Icon name="shield" size={14} />
                 <span>
-                  Registered U.S. 501(c)(3) · 479, Wilson St, Ferndale, MI 48220 · 100% Volunteer-Driven
+                  Registered U.S. 501(c)(3) · 479 Wilson St, Ferndale, MI 48220 · 100% Volunteer-Driven
                 </span>
               </div>
             </div>

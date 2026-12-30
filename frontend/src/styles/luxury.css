@@ -3028,7 +3028,7 @@ body {
 }
 
 .lux-gal-hero__crumb {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 1.15rem;
