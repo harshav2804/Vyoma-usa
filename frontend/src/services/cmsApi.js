@@ -218,6 +218,7 @@ export const cmsApi = {
       body: JSON.stringify({ reason }),
     }),
   getDonations: () => apiRequest('/donations'),
+  getEdmingleStats: () => apiRequest('/edmingle/stats'),
   syncEdmingleStats: () => apiRequest('/edmingle/stats?refresh=1'),
   getLiveFreeCourses: () => apiRequest('/edmingle/free-courses'),
   getReceiptPdfUrl: (receiptNumber) =>

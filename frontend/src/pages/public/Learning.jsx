@@ -41,7 +41,8 @@ export default function Learning() {
       active = false;
       clearTimeout(retryTimer);
     };
-  }, []);
+    // Loads again when the number of free courses changes while the page is open
+  }, [liveStats.freeCourses]);
 
   const isLive = Boolean(liveFreeCourses);
   const savedCourses = useMemo(() => (content.courses || []).map(fixCourseText), [content.courses]);

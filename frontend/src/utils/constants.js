@@ -73,8 +73,8 @@ export const SITE_PAGES = {
 // Backup figures only. The website shows live Edmingle numbers; these appear only if Edmingle has never been reached.
 export const STATS = [
   { value: 511, suffix: '+', label: 'Unique Courses', icon: 'book' },
-  { value: 74861, suffix: '+', label: 'Registered Users', icon: 'users' },
-  { value: 104, suffix: '+', label: 'Dedicated Teachers', icon: 'teacher' },
+  { value: 137644, suffix: '+', label: 'Registered Users', icon: 'users' },
+  { value: 133, suffix: '+', label: 'Dedicated Teachers', icon: 'teacher' },
 ];
 
 // Sanskrit shown on screen — please have a Sanskrit reviewer confirm before launch.

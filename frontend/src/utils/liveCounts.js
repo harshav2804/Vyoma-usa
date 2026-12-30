@@ -71,10 +71,10 @@ export function deepWithLiveCounts(value, liveStats, skipKeys = []) {
   return value;
 }
 
-/** Newest Edmingle numbers: those the server placed in the page, or those in the content API. */
-export function newestStats(fromContent) {
+/** Newest Edmingle numbers: placed in the page by the server, sent with the content, or checked while the page is open. */
+export function newestStats(fromContent, polled) {
   const fromPage = typeof window !== 'undefined' ? window.__VYOMA_LIVE_STATS__ : null;
-  const usable = [fromContent, fromPage].filter((s) => Number(s?.courses) > 0);
+  const usable = [polled, fromContent, fromPage].filter((s) => Number(s?.courses) > 0);
   usable.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   return usable[0] || null;
 }

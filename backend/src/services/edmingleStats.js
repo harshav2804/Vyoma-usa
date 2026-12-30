@@ -11,6 +11,8 @@ let cachedFreeCourses = null; // { items: [], count: 0, updatedAt }
 let inflightRefresh = null;
 let inflightFreeCourses = null;
 let refreshTimer = null;
+let inflightLogin = null;
+const REQUEST_TIMEOUT_MS = 30 * 1000; // a hanging Edmingle request must never block later updates
 
 function stripHtml(html = '') {
   return String(html || '')
@@ -100,7 +102,17 @@ function formatPlus(n) {
   return `${Math.floor(num).toLocaleString('en-US')}+`;
 }
 
-async function loginForFreshKey() {
+// Several requests can notice an expired key together: they all share one login instead of cancelling each other's key
+function loginForFreshKey() {
+  if (!inflightLogin) {
+    inflightLogin = requestFreshKey().finally(() => {
+      inflightLogin = null;
+    });
+  }
+  return inflightLogin;
+}
+
+async function requestFreshKey() {
   const cfg = getConfig();
   if (!cfg.username || !cfg.password) {
     throw new Error('Edmingle tutor login credentials are not configured in backend/.env');
@@ -119,6 +131,7 @@ async function loginForFreshKey() {
     method: 'POST',
     headers: { ORGID: cfg.orgId, Accept: 'application/json' },
     body: form,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   const data = await res.json();
   const freshKey = data?.user?.apikey || data?.apikey;
@@ -139,18 +152,20 @@ async function edmingleGet(endpoint, allowRetry = true) {
     await loginForFreshKey();
   }
 
+  const usedKey = currentApiKey;
   const res = await fetch(`${cfg.baseUrl}${endpoint}`, {
     headers: {
-      APIKEY: currentApiKey,
+      APIKEY: usedKey,
       ORGID: cfg.orgId,
       Accept: 'application/json',
     },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   const data = await res.json();
 
   // Edmingle error 10002 = invalid/expired API key -> auto-login & retry seamlessly
   if (allowRetry && (data?.code === 10002 || res.status === 401)) {
-    await loginForFreshKey();
+    if (currentApiKey === usedKey) await loginForFreshKey(); // otherwise another request already renewed it
     return edmingleGet(endpoint, false);
   }
 
@@ -193,6 +208,39 @@ async function fetchUniquePublishedBundles() {
   }
   if (byName.size === 0) throw new Error('Edmingle returned no published courses');
   return Array.from(byName.values());
+}
+
+/** Registered users = all learners in the Vyoma organisation on Edmingle who are not archived. */
+async function fetchRegisteredUsers() {
+  const res = await edmingleGet('/organization/students?is_archived=0&page=1&per_page=1');
+  const total = Number(res?.page_context?.total_rows);
+  if (!(total > 0)) throw new Error(`Edmingle learner count unavailable (code ${res?.code})`);
+  return total;
+}
+
+/** Dedicated teachers = active tutors of the organisation, without volunteer, test and support accounts. */
+async function fetchTeacherCount() {
+  const { orgId } = getConfig();
+  const NON_TEACHER_RE = /\b(volunteer|resource team|scholars of|sharada lipi teachers|test|demo|admin|support)\b/i;
+  const PER_PAGE = 300;
+  let count = 0;
+  let received = 0;
+  for (let page = 1; page <= 20; page += 1) {
+    const res = await edmingleGet(`/organization/tutors?page=${page}&per_page=${PER_PAGE}`);
+    if (!Array.isArray(res?.tutors)) throw new Error(`Edmingle teacher list unavailable (code ${res?.code})`);
+    received += res.tutors.length;
+    count += res.tutors.filter(
+      (t) =>
+        String(t.role) === '0' &&
+        String(t.is_archived) === '0' &&
+        Array.isArray(t.organization_ids) &&
+        t.organization_ids.map(String).includes(orgId) &&
+        !NON_TEACHER_RE.test(String(t.name || ''))
+    ).length;
+    const total = Number(res?.page_context?.total_rows);
+    if (res.tutors.length === 0 || (total > 0 ? received >= total : res.tutors.length < PER_PAGE)) break;
+  }
+  return count;
 }
 
 /** Saves the last correct numbers and free-course list, so a server restart never falls back to old figures. */
@@ -239,7 +287,6 @@ async function fetchLiveEdmingleStats() {
   if (inflightRefresh) return inflightRefresh;
 
   inflightRefresh = (async () => {
-    const cfg = getConfig();
     const t0 = Date.now();
     try {
       // Ensure we have a valid key first before firing 3 parallel requests
@@ -248,42 +295,33 @@ async function fetchLiveEdmingleStats() {
         if (!currentApiKey) await loginForFreshKey();
       }
 
-      const [uniqueBundles, studentsRes, tutorsRes] = await Promise.all([
-        fetchUniquePublishedBundles(),
-        edmingleGet('/organization/students?is_archived=0&page=1&per_page=1'),
-        edmingleGet('/organization/tutors?page=1&per_page=300'),
-      ]);
+      // Each figure is fetched on its own: if one fails it keeps its last correct value and the others still update
+      const [courses, users, teachers] = (
+        await Promise.allSettled([
+          fetchUniquePublishedBundles().then((list) => list.length),
+          fetchRegisteredUsers(),
+          fetchTeacherCount(),
+        ])
+      ).map((result, idx) => {
+        const key = ['courses', 'users', 'teachers'][idx];
+        if (result.status === 'fulfilled' && result.value > 0) return result.value;
+        console.warn(`[Edmingle] Could not refresh ${key}:`, result.reason?.message || result.value);
+        return null;
+      });
 
-      const courses = uniqueBundles.length;
-
-      const users = Number(studentsRes?.page_context?.total_rows);
-
-      const NON_TEACHER_RE = /\b(volunteer|resource team|scholars of|sharada lipi teachers|test|demo|admin|support)\b/i;
-      const tutors = Array.isArray(tutorsRes?.tutors) ? tutorsRes.tutors : [];
-      const orgTeachers = tutors.filter(
-        (t) =>
-          String(t.role) === '0' &&
-          String(t.is_archived) === '0' &&
-          Array.isArray(t.organization_ids) &&
-          t.organization_ids.map(String).includes(cfg.orgId) &&
-          !NON_TEACHER_RE.test(String(t.name || ''))
-      );
-      const teachers = orgTeachers.length || Number(tutorsRes?.page_context?.total_rows);
-
-      if (courses > 0 && users > 0 && teachers > 0) {
-        const changed =
-          !cachedStats ||
-          cachedStats.courses !== courses ||
-          cachedStats.users !== users ||
-          cachedStats.teachers !== teachers;
+      const next = {
+        courses: courses || cachedStats?.courses,
+        users: users || cachedStats?.users,
+        teachers: teachers || cachedStats?.teachers,
+      };
+      if ((courses || users || teachers) && next.courses && next.users && next.teachers) {
+        const changed = ['courses', 'users', 'teachers'].some((key) => cachedStats?.[key] !== next[key]);
         cachedStats = {
-          courses,
-          users,
-          teachers,
+          ...next,
           formatted: {
-            courses: formatPlus(courses),
-            users: formatPlus(users),
-            teachers: formatPlus(teachers),
+            courses: formatPlus(next.courses),
+            users: formatPlus(next.users),
+            teachers: formatPlus(next.teachers),
           },
           updatedAt: new Date().toISOString(),
           source: 'edmingle-live',
@@ -292,12 +330,6 @@ async function fetchLiveEdmingleStats() {
         console.log(
           `[Edmingle] Live stats updated in ${Date.now() - t0} ms -> Courses: ${cachedStats.formatted.courses}, Users: ${cachedStats.formatted.users}, Teachers: ${cachedStats.formatted.teachers}`
         );
-      } else {
-        console.warn('[Edmingle] Incomplete stats response:', {
-          courses,
-          users: studentsRes?.code,
-          teachers: tutorsRes?.code,
-        });
       }
       return cachedStats;
     } catch (err) {

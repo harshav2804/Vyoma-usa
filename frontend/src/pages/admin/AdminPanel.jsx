@@ -1490,6 +1490,7 @@ export default function AdminPanel() {
                     <h2>Impact Counter Strip ({(draft.stats || []).length})</h2>
                     <p className="as-muted" style={{ margin: '0.2rem 0 0', fontSize: '0.82rem' }}>
                       Counters labelled Courses, Users or Teachers sync live from Edmingle LMS every 5 minutes.
+                      {liveStats.updatedAt ? ` Last synced: ${new Date(liveStats.updatedAt).toLocaleString()}.` : ''}
                     </p>
                   </div>
                   <div className="as-row-actions">

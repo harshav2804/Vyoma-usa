@@ -877,8 +877,32 @@ export function SiteContentProvider({ children }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  // Pages that stay open update by themselves: every minute, and as soon as the visitor returns to the tab
+  const [polledStats, setPolledStats] = useState(null);
+  useEffect(() => {
+    let active = true;
+    let lastCheck = Date.now();
+    const check = () => {
+      if (document.hidden || Date.now() - lastCheck < 55000) return;
+      lastCheck = Date.now();
+      cmsApi
+        .getEdmingleStats()
+        .then((res) => {
+          if (active && Number(res?.stats?.courses) > 0) setPolledStats(res.stats);
+        })
+        .catch(() => {}); // keep the numbers already shown
+    };
+    const timer = setInterval(check, 60000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, []);
+
   const liveStats = useMemo(() => {
-    const live = newestStats(content.edmingleStats);
+    const live = newestStats(content.edmingleStats, polledStats);
     const statList = Array.isArray(content.stats) ? content.stats : STATS;
     const findVal = (matcher, idx, fallback) => {
       const hit = statList.find((s) => matcher.test(String(s?.label || ''))) || statList[idx];
@@ -886,8 +910,8 @@ export function SiteContentProvider({ children }) {
       return Number.isFinite(n) && n > 0 ? n : fallback;
     };
     const courses = Number(live?.courses) || findVal(/course/i, 0, STATS[0].value);
-    const users = Number(live?.users) || findVal(/user|learner|student/i, 1, 74861);
-    const teachers = Number(live?.teachers) || findVal(/teacher|tutor|faculty/i, 2, 104);
+    const users = Number(live?.users) || findVal(/user|learner|student/i, 1, STATS[1].value);
+    const teachers = Number(live?.teachers) || findVal(/teacher|tutor|faculty/i, 2, STATS[2].value);
     const freeCourses = Number(live?.freeCourses) || null;
     return {
       courses,
@@ -901,7 +925,7 @@ export function SiteContentProvider({ children }) {
       updatedAt: live?.updatedAt || null,
       source: live?.source || 'default',
     };
-  }, [content.stats, content.edmingleStats]);
+  }, [content.stats, content.edmingleStats, polledStats]);
 
   // Every text and counter on every page gets its course count here, so pages can never disagree
   const hydratedContent = useMemo(() => {
