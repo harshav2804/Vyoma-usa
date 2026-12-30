@@ -1,3 +1,8 @@
+const SiteContent = require('../models/SiteContent');
+const { isDbConnected } = require('../config/database');
+const { readLocalStore, writeLocalStore } = require('../utils/localStore');
+
+const SNAPSHOT_KEY = 'edmingle-last-known'; // separate document, never mixed with the CMS content ('main')
 const DEFAULT_REFRESH_MS = 5 * 60 * 1000; // Refresh live from Edmingle every 5 minutes
 
 let currentApiKey = (process.env.EDMINGLE_API_KEY || '').trim();
@@ -152,6 +157,84 @@ async function edmingleGet(endpoint, allowRetry = true) {
   return data;
 }
 
+/**
+ * The ONE definition of "a Vyoma course": published in our organisation, not archived, has Status and Type,
+ * has learners, and counted once per name. Both the total count and the free-courses page use this list.
+ * Throws if Edmingle does not answer properly, so a wrong number can never replace the last correct one.
+ */
+async function fetchUniquePublishedBundles() {
+  const { orgId } = getConfig();
+  const PER_PAGE = 1000;
+  const byId = new Map();
+  for (let page = 1; page <= 20; page += 1) {
+    const res = await edmingleGet(
+      `/bundles/list?organization_id=${encodeURIComponent(orgId)}&page=${page}&per_page=${PER_PAGE}`
+    );
+    if (!Array.isArray(res?.bundle)) throw new Error(`Edmingle course list unavailable (code ${res?.code})`);
+    const before = byId.size;
+    res.bundle.forEach((b) => byId.set(String(b.bundle_id), b));
+    const total = Number(res?.page_context?.total_rows);
+    if (byId.size === before) break;
+    if (Number.isFinite(total) && total > 0 ? byId.size >= total : res.bundle.length < PER_PAGE) break;
+  }
+
+  // Deduplicate by normalized bundle_name (keep highest-enrollment entry)
+  const byName = new Map();
+  for (const b of byId.values()) {
+    const inOrg = Array.isArray(b.published_org_ids) && b.published_org_ids.map(String).includes(orgId);
+    if (!inOrg || Number(b.is_archived) === 1 || !(Number(b.enrollments) > 0)) continue;
+    const cfs = Array.isArray(b.customfield_data) ? b.customfield_data : [];
+    const has = (name) => cfs.some((c) => c.field_display_name === name && c.field_value);
+    if (!has('Status') || !has('Type')) continue;
+    const nameKey = String(b.bundle_name || '').trim().toLowerCase();
+    if (!nameKey) continue;
+    const prev = byName.get(nameKey);
+    if (!prev || Number(b.enrollments) > Number(prev.enrollments)) byName.set(nameKey, b);
+  }
+  if (byName.size === 0) throw new Error('Edmingle returned no published courses');
+  return Array.from(byName.values());
+}
+
+/** Saves the last correct numbers and free-course list, so a server restart never falls back to old figures. */
+async function saveSnapshot(part) {
+  try {
+    if (isDbConnected()) {
+      const set = {};
+      Object.keys(part).forEach((k) => {
+        set[`data.${k}`] = part[k];
+      });
+      await SiteContent.updateOne({ key: SNAPSHOT_KEY }, { $set: set }, { upsert: true });
+    } else {
+      const store = readLocalStore();
+      store.edmingle = { ...(store.edmingle || {}), ...part };
+      writeLocalStore(store);
+    }
+  } catch (err) {
+    console.warn('[Edmingle] Could not save last-known numbers:', err.message);
+  }
+}
+
+async function restoreSnapshot() {
+  if (cachedStats && cachedFreeCourses) return;
+  try {
+    const saved = isDbConnected()
+      ? (await SiteContent.findOne({ key: SNAPSHOT_KEY }).lean())?.data
+      : readLocalStore().edmingle;
+    if (!cachedStats && Number(saved?.stats?.courses) > 0) cachedStats = saved.stats;
+    if (!cachedFreeCourses && saved?.free?.items?.length > 0) {
+      cachedFreeCourses = { ...saved.free, fetchedMs: 0 }; // 0 = refresh from Edmingle at the next chance
+    }
+  } catch (err) {
+    console.warn('[Edmingle] Could not load last-known numbers:', err.message);
+  }
+}
+
+/** Numbers for the website: total courses + free courses, always from the same place. */
+function getPublicStats() {
+  if (!cachedStats) return null;
+  return { ...cachedStats, freeCourses: cachedFreeCourses?.count || null };
+}
+
 async function fetchLiveEdmingleStats() {
   if (inflightRefresh) return inflightRefresh;
 
@@ -165,27 +248,13 @@ async function fetchLiveEdmingleStats() {
         if (!currentApiKey) await loginForFreshKey();
       }
 
-      const [bundlesRes, studentsRes, tutorsRes] = await Promise.all([
-        edmingleGet(`/bundles/list?organization_id=${encodeURIComponent(cfg.orgId)}&page=1&per_page=1000`),
+      const [uniqueBundles, studentsRes, tutorsRes] = await Promise.all([
+        fetchUniquePublishedBundles(),
         edmingleGet('/organization/students?is_archived=0&page=1&per_page=1'),
         edmingleGet('/organization/tutors?page=1&per_page=300'),
       ]);
 
-      const bundles = Array.isArray(bundlesRes?.bundle) ? bundlesRes.bundle : [];
-      const publishedCourses = bundles.filter((b) => {
-        const inOrg = Array.isArray(b.published_org_ids) && b.published_org_ids.map(String).includes(cfg.orgId);
-        if (!inOrg || Number(b.is_archived) === 1) return false;
-        const cfs = Array.isArray(b.customfield_data) ? b.customfield_data : [];
-        const hasStatus = cfs.some((c) => c.field_display_name === 'Status' && c.field_value);
-        const hasType = cfs.some((c) => c.field_display_name === 'Type' && c.field_value);
-        return hasStatus && hasType && Number(b.enrollments) > 0;
-      });
-      const uniqueCourseNames = new Set(
-        publishedCourses
-          .map((b) => String(b.bundle_name || '').trim().toLowerCase())
-          .filter(Boolean)
-      );
-      const courses = uniqueCourseNames.size || publishedCourses.length || Number(bundlesRes?.page_context?.total_rows);
+      const courses = uniqueBundles.length;
 
       const users = Number(studentsRes?.page_context?.total_rows);
 
@@ -201,7 +270,12 @@ async function fetchLiveEdmingleStats() {
       );
       const teachers = orgTeachers.length || Number(tutorsRes?.page_context?.total_rows);
 
-      if (Number.isFinite(courses) && Number.isFinite(users) && Number.isFinite(teachers)) {
+      if (courses > 0 && users > 0 && teachers > 0) {
+        const changed =
+          !cachedStats ||
+          cachedStats.courses !== courses ||
+          cachedStats.users !== users ||
+          cachedStats.teachers !== teachers;
         cachedStats = {
           courses,
           users,
@@ -214,12 +288,13 @@ async function fetchLiveEdmingleStats() {
           updatedAt: new Date().toISOString(),
           source: 'edmingle-live',
         };
+        if (changed) await saveSnapshot({ stats: cachedStats });
         console.log(
           `[Edmingle] Live stats updated in ${Date.now() - t0} ms -> Courses: ${cachedStats.formatted.courses}, Users: ${cachedStats.formatted.users}, Teachers: ${cachedStats.formatted.teachers}`
         );
       } else {
         console.warn('[Edmingle] Incomplete stats response:', {
-          courses: bundlesRes?.code,
+          courses,
           users: studentsRes?.code,
           teachers: tutorsRes?.code,
         });
@@ -245,23 +320,23 @@ function getCachedEdmingleStats() {
  * into a SiteContent data object, leaving all other stats and CMS fields untouched.
  */
 function applyEdmingleStatsToContent(contentData) {
-  if (!cachedStats || !contentData || typeof contentData !== 'object') {
-    return contentData;
-  }
+  if (!cachedStats) return contentData;
+  // Also works when nothing is saved in the CMS yet (for example after "Reset to defaults")
+  if (!contentData || typeof contentData !== 'object') return { edmingleStats: getPublicStats() };
 
-  const next = { ...contentData, edmingleStats: cachedStats };
+  const next = { ...contentData, edmingleStats: getPublicStats() };
 
   if (Array.isArray(contentData.stats)) {
-    next.stats = contentData.stats.map((item, idx) => {
+    next.stats = contentData.stats.map((item) => {
       if (!item || typeof item !== 'object') return item;
       const lbl = String(item.label || '').toLowerCase();
-      if (lbl.includes('course') || idx === 0) {
+      if (lbl.includes('course')) {
         return { ...item, value: cachedStats.courses, suffix: '+', live: true };
       }
-      if (lbl.includes('user') || lbl.includes('learner') || lbl.includes('student') || idx === 1) {
+      if (lbl.includes('user') || lbl.includes('learner') || lbl.includes('student')) {
         return { ...item, value: cachedStats.users, suffix: '+', live: true };
       }
-      if (lbl.includes('teacher') || lbl.includes('tutor') || lbl.includes('faculty') || idx === 2) {
+      if (lbl.includes('teacher') || lbl.includes('tutor') || lbl.includes('faculty')) {
         return { ...item, value: cachedStats.teachers, suffix: '+', live: true };
       }
       return item;
@@ -287,13 +362,16 @@ async function fetchLiveFreeCourses(forceRefresh = false) {
         if (!currentApiKey) await loginForFreshKey();
       }
 
-      const [bundlesRes, coursesRes] = await Promise.all([
-        edmingleGet(`/bundles/list?organization_id=${encodeURIComponent(cfg.orgId)}&page=1&per_page=1000`),
+      const [uniqueBundles, coursesRes] = await Promise.all([
+        fetchUniquePublishedBundles(),
         edmingleGet('/organization/courses?page=1&per_page=2000'),
       ]);
 
+      if (!Array.isArray(coursesRes?.courses)) {
+        throw new Error(`Edmingle course prices unavailable (code ${coursesRes?.code})`);
+      }
       const courseMetaMap = new Map();
-      for (const c of Array.isArray(coursesRes?.courses) ? coursesRes.courses : []) {
+      for (const c of coursesRes.courses) {
         courseMetaMap.set(String(c.course_id), {
           cost: Number(c.cost || 0),
           category: String(c.category || '').trim(),
@@ -301,31 +379,11 @@ async function fetchLiveFreeCourses(forceRefresh = false) {
         });
       }
 
-      const bundles = Array.isArray(bundlesRes?.bundle) ? bundlesRes.bundle : [];
-      const published = bundles.filter((b) => {
-        const inOrg = Array.isArray(b.published_org_ids) && b.published_org_ids.map(String).includes(cfg.orgId);
-        if (!inOrg || Number(b.is_archived) === 1) return false;
-        const cfs = Array.isArray(b.customfield_data) ? b.customfield_data : [];
-        const hasStatus = cfs.some((c) => c.field_display_name === 'Status' && c.field_value);
-        const hasType = cfs.some((c) => c.field_display_name === 'Type' && c.field_value);
-        return hasStatus && hasType && Number(b.enrollments) > 0;
-      });
-
-      // Deduplicate by normalized bundle_name (keep highest-enrollment entry)
-      const byName = new Map();
-      for (const b of published) {
-        const nameKey = String(b.bundle_name || '').trim().toLowerCase();
-        if (!nameKey) continue;
-        const prev = byName.get(nameKey);
-        if (!prev || Number(b.enrollments || 0) > Number(prev.enrollments || 0)) {
-          byName.set(nameKey, b);
-        }
-      }
-      const uniqueBundles = Array.from(byName.values());
-
       // Verify bundle-level cost === 0 in fast parallel batches (concurrency 25) so ZERO paid courses slip through
       const CONCURRENCY = 25;
       const verifiedFree = [];
+      let unchecked = 0; // courses whose price Edmingle did not return
+      const lastFree = new Map((cachedFreeCourses?.items || []).map((item) => [item.id, item]));
       for (let i = 0; i < uniqueBundles.length; i += CONCURRENCY) {
         const chunk = uniqueBundles.slice(i, i + CONCURRENCY);
         const results = await Promise.all(
@@ -335,18 +393,24 @@ async function fetchLiveFreeCourses(forceRefresh = false) {
             if (innerPaid) return null;
 
             let detail = null;
-            try {
-              const dRes = await edmingleGet(`/bundles/${b.bundle_id}`);
-              detail = dRes?.bundle || null;
-            } catch {
-              detail = null;
+            for (let attempt = 0; attempt < 3 && !detail; attempt += 1) {
+              if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
+              try {
+                const dRes = await edmingleGet(`/bundles/${b.bundle_id}`);
+                detail = dRes?.bundle || null;
+              } catch {
+                detail = null;
+              }
+            }
+            if (!detail) {
+              unchecked += 1;
+              // Price unknown: keep what we knew last time, never guess that a course is free
+              return lastFree.get(`edm-${b.bundle_id}`) || null;
             }
 
-            if (detail) {
-              const bCost = Number(detail.cost || 0);
-              const bActual = Number(detail.actual_cost || 0);
-              if (bCost > 0 || bActual > 0) return null; // Paid course — strictly excluded!
-            }
+            const bCost = Number(detail.cost || 0);
+            const bActual = Number(detail.actual_cost || 0);
+            if (bCost > 0 || bActual > 0) return null; // Paid course — strictly excluded!
 
             const cfs = Array.isArray(b.customfield_data) ? b.customfield_data : [];
             const typeVal = cfs.find((c) => c.field_display_name === 'Type')?.field_value || 'Free Course';
@@ -384,6 +448,11 @@ async function fetchLiveFreeCourses(forceRefresh = false) {
         }
       }
 
+      if (verifiedFree.length === 0) throw new Error('Edmingle returned no free courses');
+      const mostlyChecked = unchecked <= uniqueBundles.length * 0.05;
+      if (unchecked > 0) console.warn(`[Edmingle] ${unchecked} course prices could not be checked.`);
+      if (!mostlyChecked && cachedFreeCourses) return cachedFreeCourses; // Edmingle trouble: keep the last good list
+
       // Sort by popularity (enrollments desc) so the richest courses appear first
       verifiedFree.sort((a, b) => (b.enrollments || 0) - (a.enrollments || 0));
 
@@ -394,6 +463,10 @@ async function fetchLiveFreeCourses(forceRefresh = false) {
         fetchedMs: Date.now(),
         source: 'edmingle-live-free',
       };
+      if (mostlyChecked) {
+        const { fetchedMs, ...toSave } = cachedFreeCourses;
+        await saveSnapshot({ free: toSave });
+      }
       console.log(
         `[Edmingle] Live FREE courses synced in ${Date.now() - t0} ms -> ${verifiedFree.length} free courses (paid excluded).`
       );
@@ -414,22 +487,25 @@ function getCachedFreeCourses() {
 }
 
 function startEdminglePolling(onUpdated, intervalMs = DEFAULT_REFRESH_MS) {
-  // Initial fetch in background (non-blocking startup)
-  fetchLiveEdmingleStats().then((stats) => {
-    if (stats && typeof onUpdated === 'function') onUpdated(stats);
-    // Warm the live FREE courses catalog right after stats finish
-    fetchLiveFreeCourses().catch(() => {});
-  });
+  const notify = () => {
+    if (cachedStats && typeof onUpdated === 'function') onUpdated(getPublicStats());
+  };
+  const refreshAll = async () => {
+    await fetchLiveEdmingleStats();
+    notify();
+    await fetchLiveFreeCourses();
+    notify();
+  };
+
+  // Last correct numbers first (instant), then live numbers in the background
+  restoreSnapshot()
+    .then(notify)
+    .then(refreshAll)
+    .catch((err) => console.warn('[Edmingle] First sync failed:', err.message));
 
   if (refreshTimer) clearInterval(refreshTimer);
-  refreshTimer = setInterval(async () => {
-    const prevKey = cachedStats ? `${cachedStats.courses}-${cachedStats.users}-${cachedStats.teachers}` : '';
-    const stats = await fetchLiveEdmingleStats();
-    const nextKey = stats ? `${stats.courses}-${stats.users}-${stats.teachers}` : '';
-    if (stats && nextKey !== prevKey && typeof onUpdated === 'function') {
-      onUpdated(stats);
-    }
-    fetchLiveFreeCourses().catch(() => {});
+  refreshTimer = setInterval(() => {
+    refreshAll().catch((err) => console.warn('[Edmingle] Sync failed:', err.message));
   }, intervalMs);
 
   // Do not keep Node process alive solely for this timer
@@ -439,6 +515,7 @@ function startEdminglePolling(onUpdated, intervalMs = DEFAULT_REFRESH_MS) {
 module.exports = {
   fetchLiveEdmingleStats,
   getCachedEdmingleStats,
+  getPublicStats,
   fetchLiveFreeCourses,
   getCachedFreeCourses,
   applyEdmingleStatsToContent,

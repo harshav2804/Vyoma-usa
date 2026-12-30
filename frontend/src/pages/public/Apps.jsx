@@ -16,6 +16,7 @@ import {
 } from '../../components/common/MotionBits';
 import { IMAGES, LINKS as DEFAULT_LINKS, mongoMedia } from '../../utils/constants';
 import { useSiteContent } from '../../context/SiteContentContext';
+import { withLiveCounts } from '../../utils/liveCounts';
 
 const OFFICIAL_APPS = [
   {
@@ -24,7 +25,7 @@ const OFFICIAL_APPS = [
     displayName: 'Sanskrit From Home',
     tagline: 'Vyoma’s Official Mobile Gurukulam',
     description:
-      'Carry 405+ structured Sanskrit courses, live webinars, audio lessons, chanting practice, and self-paced study paths wherever you go—beautifully synced across iOS, Android, and Web.',
+      'Carry {courses} structured Sanskrit courses, live webinars, audio lessons, chanting practice, and self-paced study paths wherever you go—beautifully synced across iOS, Android, and Web.',
     googlePlayUrl: 'https://play.google.com/store/apps/details?id=com.edmingle.vyoma&hl=en&gl=US',
     googlePlayBadge: mongoMedia('6b0e51f6bd291c5db1e259ad'),
     appStoreUrl: 'https://apps.apple.com/in/app/sanskrit-from-home/id6446798898',
@@ -108,7 +109,7 @@ export default function Apps() {
               className="noir-apps-hero__title"
             />
 
-            <p className="noir-apps-hero__lead">{flagship.description}</p>
+            <p className="noir-apps-hero__lead">{withLiveCounts(flagship.description, liveStats)}</p>
 
             <div className="noir-apps-hero__stores">
               <Magnet>

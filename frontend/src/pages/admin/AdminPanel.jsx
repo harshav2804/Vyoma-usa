@@ -720,6 +720,7 @@ function cloneContent(src) {
 export default function AdminPanel() {
   const {
     content,
+    liveStats,
     publishContent,
     resetAllContent,
     backendStatus,
@@ -1332,8 +1333,8 @@ export default function AdminPanel() {
             <div className="as-stack">
               <div className="as-kpi-grid">
                 <button type="button" className="as-kpi" onClick={() => setActiveTab('courses')}>
-                  <strong>{(draft.courses || []).length}</strong>
-                  <span>Official Courses</span>
+                  <strong>{liveStats.coursesText}</strong>
+                  <span>Unique Courses (Live Edmingle)</span>
                 </button>
                 <button type="button" className="as-kpi" onClick={() => setActiveTab('gallery')}>
                   <strong>{(draft.gallery || []).length}</strong>

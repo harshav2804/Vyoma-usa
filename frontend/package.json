@@ -5,6 +5,8 @@
   "description": "Vyoma Sanskrit E-Learning Inc. (Vyoma USA) public website",
   "scripts": {
     "start": "webpack serve --mode development",
+    "check:counts": "node scripts/check-course-counts.js",
+    "prebuild": "npm run check:counts",
     "build": "webpack --mode production"
   },
   "dependencies": {

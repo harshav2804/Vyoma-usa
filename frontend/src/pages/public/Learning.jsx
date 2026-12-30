@@ -13,29 +13,40 @@ import { useSiteContent } from '../../context/SiteContentContext';
 import { cmsApi } from '../../services/cmsApi';
 
 export default function Learning() {
-  const { content } = useSiteContent();
+  const { content, liveStats } = useSiteContent();
   const [liveFreeCourses, setLiveFreeCourses] = useState(null);
   const [loadingLive, setLoadingLive] = useState(true);
 
   useEffect(() => {
     let active = true;
-    cmsApi
-      .getLiveFreeCourses()
-      .then((res) => {
-        if (active && Array.isArray(res?.items) && res.items.length > 0) {
-          setLiveFreeCourses(res.items);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoadingLive(false);
-      });
+    let retryTimer = null;
+    const load = (attempt) => {
+      cmsApi
+        .getLiveFreeCourses()
+        .then((res) => {
+          if (!Array.isArray(res?.items) || res.items.length === 0) throw new Error('No live courses yet');
+          if (active) setLiveFreeCourses(res.items);
+        })
+        .catch(() => {
+          // The server may still be waking up: show the saved list and keep trying for the live one
+          if (active && attempt < 4) retryTimer = setTimeout(() => load(attempt + 1), 8000);
+        })
+        .finally(() => {
+          if (active) setLoadingLive(false);
+        });
+    };
+    load(1);
     return () => {
       active = false;
+      clearTimeout(retryTimer);
     };
   }, []);
 
-  const COURSES = liveFreeCourses && liveFreeCourses.length > 0 ? liveFreeCourses : content.courses;
+  const isLive = Boolean(liveFreeCourses);
+  const savedCourses = content.courses || [];
+  const COURSES = liveFreeCourses || savedCourses;
+  // The saved backup list is incomplete, so its size is never shown as the course count
+  const freeCount = isLive ? liveFreeCourses.length : liveStats.freeCourses;
   const LINKS = content.links;
   const ORG = content.org;
   const [query, setQuery] = useState('');
@@ -138,15 +149,21 @@ export default function Learning() {
           </p>
           <SplitText text="Free Sanskrit Courses Directory." as="h1" id="courses-title" className="lux-gal-hero__title" />
           <p className="lux-gal-hero__lead">
-            Explore all {COURSES.length} free Sanskrit courses synced live from Vyoma’s learning platform—spanning Vyakarana,
-            Vedanta, Yoga, Ganita, Devotional Texts, and Indian Knowledge Systems.
+            Vyoma offers {liveStats.coursesText} Sanskrit courses. Explore {freeCount ? `all ${freeCount}` : 'the'} free
+            courses here, synced live from Vyoma’s learning platform—spanning Vyakarana, Vedanta, Yoga, Ganita, Devotional Texts, and Indian Knowledge Systems.
           </p>
 
           <div className="lux-crs-summary">
             <div>
-              <strong>{COURSES.length}</strong>
-              <span>Free Courses</span>
+              <strong>{liveStats.coursesText}</strong>
+              <span>Total Courses</span>
             </div>
+            {freeCount ? (
+              <div>
+                <strong>{freeCount}</strong>
+                <span>Free Courses</span>
+              </div>
+            ) : null}
             <div>
               <strong>{subjects.length - 1}</strong>
               <span>Subjects</span>
@@ -238,13 +255,21 @@ export default function Learning() {
                 <option value={24}>24 per page</option>
                 <option value={48}>48 per page</option>
                 <option value={96}>96 per page</option>
-                <option value={0}>Show All ({COURSES.length})</option>
+                <option value={0}>Show All{isLive ? ` (${COURSES.length})` : ''}</option>
               </select>
             </div>
 
             <div className="lux-crs-meta">
               <span>
-                Showing <strong>{paged.length}</strong> of <strong>{filtered.length}</strong> courses
+                {isLive ? (
+                  <>
+                    Showing <strong>{paged.length}</strong> of <strong>{filtered.length}</strong> free courses
+                  </>
+                ) : loadingLive ? (
+                  'Loading the live course list…'
+                ) : (
+                  'Showing a saved list while the live course list reconnects…'
+                )}
               </span>
               <div className="lux-crs-meta__right">
                 {(query || subject !== 'All' || language !== 'All' || status !== 'All') && (

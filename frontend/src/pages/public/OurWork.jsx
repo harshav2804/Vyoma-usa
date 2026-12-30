@@ -17,6 +17,7 @@ import {
 } from '../../components/common/MotionBits';
 import { IMAGES, LINKS as DEFAULT_LINKS } from '../../utils/constants';
 import { useSiteContent } from '../../context/SiteContentContext';
+import { withLiveCounts } from '../../utils/liveCounts';
 
 const CORE_AREAS = [
   {
@@ -29,7 +30,7 @@ const CORE_AREAS = [
     image: IMAGES.austinCamp.src,
     imageAlt: IMAGES.austinCamp.alt,
     primaryHref: '/courses',
-    primaryLabel: 'Browse 215+ Courses',
+    primaryLabel: 'Browse {courses} Courses',
     secondaryHref: DEFAULT_LINKS.sanskritFromHome,
     secondaryLabel: 'SanskritFromHome.org',
     secondaryExternal: true,
@@ -92,7 +93,7 @@ const FEATURED_PORTALS = [
     description:
       'Live and pre-recorded Sanskrit courses in stotras, grammar (vyakarana), Vedanta, and yoga—accessible to learners of every age and background.',
     secondaryHref: '/courses',
-    secondaryLabel: 'Browse 215+ Courses',
+    secondaryLabel: 'Browse {courses} Courses',
     tone: 'sapphire',
   },
   {
@@ -183,7 +184,7 @@ const ECOSYSTEM_RIBBON = [
   'Where Sanskrit',
   'Digital Sanskrit Guru',
   'Vyoma USA Apps',
-  '405+ Courses',
+  '{courses} Courses',
   'Indian Knowledge Systems',
 ];
 
@@ -193,7 +194,7 @@ export default function OurWork() {
   const ORG = content.org;
   const featuredPortals = content.portals.filter((p) => p.featured);
   const ecosystemPortals = content.portals.filter((p) => !p.featured);
-  const ribbonItems = ECOSYSTEM_RIBBON.map((item) => (item === '405+ Courses' ? `${liveStats.coursesText} Courses` : item));
+  const ribbonItems = ECOSYSTEM_RIBBON.map((item) => withLiveCounts(item, liveStats));
 
   return (
     <ClickSpark className="noir-test-page lux-work-page">
@@ -275,7 +276,7 @@ export default function OurWork() {
                             className="lux-portal-btn lux-portal-btn--primary"
                             {...(area.primaryExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                           >
-                            <span>{area.primaryLabel}</span>
+                            <span>{withLiveCounts(area.primaryLabel, liveStats)}</span>
                             <Icon name={area.primaryExternal ? 'external' : 'arrow'} size={14} />
                           </a>
                         </Magnet>

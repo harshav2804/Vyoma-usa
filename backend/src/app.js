@@ -4,6 +4,7 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const apiRoutes = require('./routes/api');
+const { getPublicStats } = require('./services/edmingleStats');
 
 const app = express();
 app.disable('x-powered-by');
@@ -103,6 +104,30 @@ app.use('/api', apiRoutes);
 // Optional single-server hosting: serve built React frontend if present
 const FRONTEND_BUILD = path.join(__dirname, '..', '..', 'frontend', 'build');
 if (fs.existsSync(FRONTEND_BUILD)) {
+  // Every page is sent with the current Edmingle numbers inside it, so the right count shows from the first moment
+  const indexHtml = fs.readFileSync(path.join(FRONTEND_BUILD, 'index.html'), 'utf8');
+  const renderIndex = () => {
+    const stats = getPublicStats();
+    if (!stats) return indexHtml;
+    const json = JSON.stringify(stats).replace(/</g, '\\u003c');
+    return indexHtml.replace('</head>', () => `<script>window.__VYOMA_LIVE_STATS__=${json}</script></head>`);
+  };
+
+  // llms.txt (read by AI search engines) gets the live counts too
+  app.get('/llms.txt', (_req, res, next) => {
+    fs.readFile(path.join(FRONTEND_BUILD, 'llms.txt'), 'utf8', (err, text) => {
+      if (err) return next();
+      const stats = getPublicStats();
+      const body = stats
+        ? text
+            .replace(/[\d,]+\+(?= unique Sanskrit courses)/g, `${stats.courses}+`)
+            .replace(/[\d,]+\+(?= free online Sanskrit courses)/g, `${stats.freeCourses || stats.courses}+`)
+        : text;
+      res.set('Cache-Control', 'no-cache');
+      return res.type('text/plain; charset=utf-8').send(body);
+    });
+  });
+
   // Hashed webpack JS/CSS chunks: cache for 1 year (immutable)
   app.use(
     '/static',
@@ -123,7 +148,7 @@ if (fs.existsSync(FRONTEND_BUILD)) {
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) return next();
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-    return res.sendFile(path.join(FRONTEND_BUILD, 'index.html'));
+    return res.type('html').send(renderIndex());
   });
 }
 

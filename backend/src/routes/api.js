@@ -47,7 +47,7 @@ const { isEmailConfigured, getDefaultFrom, sendMailSafe } = require('../services
 const {
   applyEdmingleStatsToContent,
   fetchLiveEdmingleStats,
-  getCachedEdmingleStats,
+  getPublicStats,
   fetchLiveFreeCourses,
   getCachedFreeCourses,
   startEdminglePolling,
@@ -1124,9 +1124,10 @@ router.put('/auth/credentials', authenticate, async (req, res) => {
 // Live Edmingle Stats: Public GET (served from RAM cache; ?refresh=1 forces immediate sync)
 router.get('/edmingle/stats', async (req, res) => {
   try {
-    let stats = getCachedEdmingleStats();
+    let stats = getPublicStats();
     if (!stats || req.query.refresh === '1') {
-      stats = await fetchLiveEdmingleStats();
+      await fetchLiveEdmingleStats();
+      stats = getPublicStats();
       if (stats) refreshContentCacheWithEdmingle();
     }
     return res.json({ ok: true, stats });
@@ -2209,7 +2210,7 @@ router.get('/edmingle/free-courses', async (req, res) => {
     if (!data) {
       return res.status(503).json({ ok: false, message: 'Edmingle free courses not available right now' });
     }
-    res.set('Cache-Control', 'public, max-age=300');
+    res.set('Cache-Control', 'no-cache'); // the list must always match the count shown on other pages
     return res.json({
       ok: true,
       count: data.count,

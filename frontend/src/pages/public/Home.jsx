@@ -25,6 +25,7 @@ import {
   LINKS,
 } from '../../utils/constants';
 import { useSiteContent } from '../../context/SiteContentContext';
+import { withLiveCounts } from '../../utils/liveCounts';
 
 const WORK = [
   {
@@ -65,7 +66,7 @@ const INITIATIVES = [
   {
     num: '01',
     title: 'Sanskrit From Home',
-    text: 'Explore 405+ structured online Sanskrit courses, guided paths, and live interactive sessions through Vyoma Saṃskṛta-Pāṭhaśālā.',
+    text: 'Explore {courses} structured online Sanskrit courses, guided paths, and live interactive sessions through Vyoma Saṃskṛta-Pāṭhaśālā.',
     href: LINKS.sanskritFromHome,
     external: true,
     image: IMAGES.sfhPlatform,
@@ -119,7 +120,7 @@ const COMMUNITY_LINKS = [
   },
   {
     eyebrow: 'Official Catalog',
-    title: 'Explore 215+ Sanskrit Courses',
+    title: 'Explore {courses} Sanskrit Courses',
     text: 'Search and filter our complete directory of structured Sanskrit courses across Vyakarana, Vedanta, Yoga, and Stotras.',
     href: '/courses',
     image: IMAGES.vyomaIksCourse,
@@ -309,7 +310,7 @@ function Initiatives() {
                     <span className="lux-init-card__num">{item.num}</span>
                   </div>
                   <h3>{item.title}</h3>
-                  <p>{item.text.replace('405+', liveStats.coursesText)}</p>
+                  <p>{withLiveCounts(item.text, liveStats)}</p>
                   <span className="lux-init-card__cta">
                     Explore platform <Icon name={item.external ? 'external' : 'arrow'} size={16} />
                   </span>
@@ -387,7 +388,7 @@ function Impact() {
 }
 
 function Community() {
-  const { content } = useSiteContent();
+  const { content, liveStats } = useSiteContent();
   const tourPhotos = (content.gallery && content.gallery.length > 0
     ? content.gallery.slice(0, 8).map((p) => ({
         id: p.id || p.src,
@@ -424,7 +425,7 @@ function Community() {
                 </div>
                 <div className="lux-comm-card__body">
                   <span className="lux-comm-card__eyebrow">{item.eyebrow}</span>
-                  <h3>{item.title}</h3>
+                  <h3>{withLiveCounts(item.title, liveStats)}</h3>
                   <p>{item.text}</p>
                   <span className="lux-comm-card__cta">
                     Explore <Icon name="arrow" size={16} />

@@ -11,6 +11,7 @@ import {
   STATS,
   SUPPORTERS,
 } from '../utils/constants';
+import { deepWithLiveCounts, newestStats } from '../utils/liveCounts';
 
 const STORAGE_KEY = 'vyoma_usa_cms_content_v2';
 const AUTH_CREDS_KEY = 'vyoma_usa_admin_creds_v1';
@@ -54,14 +55,14 @@ export const DEFAULT_THEME = {
 export const DEFAULT_SEO = {
   siteTitle: 'Vyoma USA | Preserving Sanskrit Heritage Worldwide',
   metaDescription:
-    'Vyoma Sanskrit E-Learning Inc. is a U.S. 501(c)(3) non-profit educational organization making authentic Sanskrit education accessible through 500+ online courses, mobile apps, and community initiatives.',
+    'Vyoma Sanskrit E-Learning Inc. is a U.S. 501(c)(3) non-profit educational organization making authentic Sanskrit education accessible through {courses} online courses, mobile apps, and community initiatives.',
   keywords:
     'Vyoma USA, Sanskrit e-learning, learn Sanskrit online, 501c3 Sanskrit nonprofit, Sanskrit From Home, employer matching donations, Sanskrit courses USA',
   ogImage: '/assets/images/vyoma-hero-reference-background-lettered.jpg',
   geoRegion: 'US-MI',
   geoPlace: 'Ferndale, Michigan, USA',
   geoSummary:
-    'Vyoma Sanskrit E-Learning Inc. (EIN 84-2818659) is a 501(c)(3) non-profit public charity based in Ferndale, Michigan, USA, delivering 500+ online Sanskrit courses to 136,000+ learners worldwide.',
+    'Vyoma Sanskrit E-Learning Inc. (EIN 84-2818659) is a 501(c)(3) non-profit public charity based in Ferndale, Michigan, USA, delivering {courses} online Sanskrit courses to 136,000+ learners worldwide.',
 };
 
 export const THEME_FONT_OPTIONS = [
@@ -131,7 +132,7 @@ export const DEFAULT_DONATION_FAQS = [
   {
     id: 'faq-4',
     q: 'Where does my contribution go?',
-    a: 'Your generosity supports free and accessible online Sanskrit courses (405+ courses), mobile apps, live webinars, children’s Sanskrit camps, university discourses, and board-approved academic research projects.',
+    a: 'Your generosity supports free and accessible online Sanskrit courses ({courses} courses), mobile apps, live webinars, children’s Sanskrit camps, university discourses, and board-approved academic research projects.',
   },
 ];
 
@@ -204,7 +205,7 @@ export const DEFAULT_APPS = [
     displayName: 'Sanskrit From Home',
     tagline: 'Vyoma’s Official Mobile Gurukulam',
     description:
-      'Carry 405+ structured Sanskrit courses, live webinars, audio lessons, chanting practice, and self-paced study paths wherever you go—beautifully synced across iOS, Android, and Web.',
+      'Carry {courses} structured Sanskrit courses, live webinars, audio lessons, chanting practice, and self-paced study paths wherever you go—beautifully synced across iOS, Android, and Web.',
     googlePlayUrl: 'https://play.google.com/store/apps/details?id=com.edmingle.vyoma&hl=en&gl=US',
     googlePlayBadge: mongoMedia('6b0e51f6bd291c5db1e259ad'),
     appStoreUrl: 'https://apps.apple.com/in/app/sanskrit-from-home/id6446798898',
@@ -225,7 +226,7 @@ export const DEFAULT_PORTALS = [
     description:
       'Live and pre-recorded Sanskrit courses in stotras, grammar (vyakarana), Vedanta, and yoga—accessible to learners of every age and background.',
     secondaryHref: '/courses',
-    secondaryLabel: 'Browse 500+ Courses',
+    secondaryLabel: 'Browse {courses} Courses',
     featured: true,
     tone: 'sapphire',
   },
@@ -869,45 +870,48 @@ export function SiteContentProvider({ children }) {
   }, []);
 
   const liveStats = useMemo(() => {
+    const live = newestStats(content.edmingleStats);
     const statList = Array.isArray(content.stats) ? content.stats : STATS;
     const findVal = (matcher, idx, fallback) => {
       const hit = statList.find((s) => matcher.test(String(s?.label || ''))) || statList[idx];
       const n = Number(String(hit?.value ?? '').replace(/[^\d]/g, ''));
       return Number.isFinite(n) && n > 0 ? n : fallback;
     };
-    const courses = Number(content.edmingleStats?.courses) || findVal(/course/i, 0, 405);
-    const users = Number(content.edmingleStats?.users) || findVal(/user|learner|student/i, 1, 74861);
-    const teachers = Number(content.edmingleStats?.teachers) || findVal(/teacher|tutor|faculty/i, 2, 104);
+    const courses = Number(live?.courses) || findVal(/course/i, 0, STATS[0].value);
+    const users = Number(live?.users) || findVal(/user|learner|student/i, 1, 74861);
+    const teachers = Number(live?.teachers) || findVal(/teacher|tutor|faculty/i, 2, 104);
+    const freeCourses = Number(live?.freeCourses) || null;
     return {
       courses,
+      freeCourses,
+      freeCoursesText: freeCourses ? `${freeCourses.toLocaleString('en-US')}+` : '',
       users,
       teachers,
       coursesText: `${courses.toLocaleString('en-US')}+`,
       usersText: `${users.toLocaleString('en-US')}+`,
       teachersText: `${teachers.toLocaleString('en-US')}+`,
-      updatedAt: content.edmingleStats?.updatedAt || null,
-      source: content.edmingleStats?.source || 'default',
+      updatedAt: live?.updatedAt || null,
+      source: live?.source || 'default',
     };
   }, [content.stats, content.edmingleStats]);
 
+  // Every text and counter on every page gets its course count here, so pages can never disagree
   const hydratedContent = useMemo(() => {
-    if (!Array.isArray(content.platforms) || !liveStats?.coursesText) return content;
-    let changed = false;
-    const platforms = content.platforms.map((p) => {
-      if (
-        p &&
-        (p.secondaryHref === '/courses' || /215\s*\+?/i.test(String(p.secondaryLabel || '')))
-      ) {
-        const nextLabel = `Browse ${liveStats.coursesText} Courses`;
-        if (p.secondaryLabel !== nextLabel) {
-          changed = true;
-          return { ...p, secondaryLabel: nextLabel };
-        }
-      }
-      return p;
-    });
-    return changed ? { ...content, platforms } : content;
-  }, [content, liveStats.coursesText]);
+    const next = deepWithLiveCounts(content, liveStats, ['courses', 'edmingleStats']);
+    if (!Array.isArray(next.stats)) return next;
+    const live = [
+      [/course/i, liveStats.courses],
+      [/user|learner|student/i, liveStats.users],
+      [/teacher|tutor|faculty/i, liveStats.teachers],
+    ];
+    return {
+      ...next,
+      stats: next.stats.map((s) => {
+        const hit = live.find(([re]) => re.test(String(s?.label || '')));
+        return hit ? { ...s, value: hit[1], suffix: '+' } : s;
+      }),
+    };
+  }, [content, liveStats]);
 
   const contextValue = useMemo(
     () => ({

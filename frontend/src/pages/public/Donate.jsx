@@ -692,7 +692,7 @@ export default function Donate() {
                 const url = clean ? `${origin}/donate?ref=${encodeURIComponent(clean)}` : `${origin}/donate`;
                 const text = clean
                   ? `Join me in supporting Vyoma Sanskrit E-Learning Inc. (501(c)(3)) to preserve Sanskrit education worldwide: ${url}`
-                  : `Support Vyoma Sanskrit E-Learning Inc. (501(c)(3)) in keeping 500+ online Sanskrit courses accessible to all: ${url}`;
+                  : `Support Vyoma Sanskrit E-Learning Inc. (501(c)(3)) in keeping ${liveStats.coursesText} online Sanskrit courses accessible to all: ${url}`;
                 return (
                   <>
                     <div className="dn-ty-refer__link-box">

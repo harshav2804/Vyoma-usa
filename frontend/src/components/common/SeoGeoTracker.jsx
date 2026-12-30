@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { DEFAULT_SEO, useSiteContent } from '../../context/SiteContentContext';
 import { cmsApi } from '../../services/cmsApi';
 import { SITE_PAGES } from '../../utils/constants';
+import { deepWithLiveCounts } from '../../utils/liveCounts';
 
 const VISITOR_ID_KEY = 'vyoma_usa_vid_v1';
 
@@ -49,7 +50,7 @@ export default function SeoGeoTracker({ path, isAdminRoute }) {
 
   // 2. Dynamic SEO + GEO Meta Tags & Schema.org JSON-LD Structured Data
   useEffect(() => {
-    const seo = { ...DEFAULT_SEO, ...(content.seo || {}) };
+    const seo = deepWithLiveCounts({ ...DEFAULT_SEO, ...(content.seo || {}) }, liveStats);
     const page = SITE_PAGES[path];
     const origin = window.location.origin;
     const canonicalUrl = `${origin}${path === '/' ? '' : path}`;
@@ -176,7 +177,7 @@ export default function SeoGeoTracker({ path, isAdminRoute }) {
       document.head.appendChild(scriptEl);
     }
     scriptEl.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
-  }, [path, isAdminRoute, content.seo, content.org, content.events, content.donationFaqs, liveStats.coursesText]);
+  }, [path, isAdminRoute, content.seo, content.org, content.events, content.donationFaqs, liveStats]);
 
   return null;
 }

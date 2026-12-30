@@ -70,9 +70,9 @@ export const SITE_PAGES = {
   '/terms': { title: 'Terms & conditions', eyebrow: 'Website information', description: 'Review the terms that apply to use of the Vyoma USA website.' },
 };
 
-// Exact figures supplied in the brief. Do not modify.
+// Backup figures only. The website shows live Edmingle numbers; these appear only if Edmingle has never been reached.
 export const STATS = [
-  { value: 405, suffix: '+', label: 'Unique Courses', icon: 'book' },
+  { value: 511, suffix: '+', label: 'Unique Courses', icon: 'book' },
   { value: 74861, suffix: '+', label: 'Registered Users', icon: 'users' },
   { value: 104, suffix: '+', label: 'Dedicated Teachers', icon: 'teacher' },
 ];
