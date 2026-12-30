@@ -2216,6 +2216,7 @@ router.get('/edmingle/free-courses', async (req, res) => {
       count: data.count,
       updatedAt: data.updatedAt,
       source: data.source,
+      detailsFrom: data.detailsFrom,
       items: data.items,
     });
   } catch (err) {

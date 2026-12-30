@@ -13,6 +13,13 @@ import { useSiteContent } from '../../context/SiteContentContext';
 import { cmsApi } from '../../services/cmsApi';
 import { fixCourseText } from '../../utils/textFixes';
 
+const listOf = (list, single) => (Array.isArray(list) ? list : [single]).filter(Boolean);
+const subjectsOf = (c) => listOf(c.subjects, c.subject);
+const languagesOf = (c) => listOf(c.languages, c.language);
+
+// "21 hrs", "1 hr", "9 months", or nothing when Edmingle has no duration
+const durationOf = (c) => c.durationText || (c.duration ? `${c.duration} ${Number(c.duration) === 1 ? 'hr' : 'hrs'}` : '');
+
 export default function Learning() {
   const { content, liveStats } = useSiteContent();
   const [liveFreeCourses, setLiveFreeCourses] = useState(null);
@@ -41,8 +48,8 @@ export default function Learning() {
       active = false;
       clearTimeout(retryTimer);
     };
-    // Loads again when the number of free courses changes while the page is open
-  }, [liveStats.freeCourses]);
+    // Loads again when a course is added, removed or edited in Edmingle while the page is open
+  }, [liveStats.freeVersion]);
 
   const isLive = Boolean(liveFreeCourses);
   const savedCourses = useMemo(() => (content.courses || []).map(fixCourseText), [content.courses]);
@@ -78,11 +85,11 @@ export default function Learning() {
   const [brokenImgs, setBrokenImgs] = useState({});
 
   const subjects = useMemo(
-    () => ['All', ...Array.from(new Set(COURSES.map((c) => c.subject).filter(Boolean))).sort()],
+    () => ['All', ...Array.from(new Set(COURSES.flatMap(subjectsOf))).sort()],
     [COURSES]
   );
   const languages = useMemo(
-    () => ['All', ...Array.from(new Set(COURSES.map((c) => c.language).filter(Boolean))).sort()],
+    () => ['All', ...Array.from(new Set(COURSES.flatMap(languagesOf))).sort()],
     [COURSES]
   );
   const statuses = useMemo(
@@ -91,15 +98,15 @@ export default function Learning() {
   );
 
   const totalHours = useMemo(
-    () => COURSES.reduce((acc, c) => acc + (parseFloat(c.duration) || 0), 0),
+    () => COURSES.reduce((acc, c) => acc + (Number(c.hours) || 0), 0),
     [COURSES]
   );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return COURSES.filter((c) => {
-      if (subject !== 'All' && c.subject !== subject) return false;
-      if (language !== 'All' && c.language !== language) return false;
+      if (subject !== 'All' && !subjectsOf(c).includes(subject)) return false;
+      if (language !== 'All' && !languagesOf(c).includes(language)) return false;
       if (status !== 'All' && c.status !== status) return false;
       if (!q) return true;
       return (
@@ -166,18 +173,22 @@ export default function Learning() {
                 <span>Free Courses</span>
               </div>
             ) : null}
-            <div>
-              <strong>{subjects.length - 1}</strong>
-              <span>Subjects</span>
-            </div>
-            <div>
-              <strong>{languages.length - 1}</strong>
-              <span>Languages</span>
-            </div>
-            <div>
-              <strong>{Math.round(totalHours).toLocaleString('en-US')}+</strong>
-              <span>Study Hours</span>
-            </div>
+            {isLive && (
+              <>
+                <div>
+                  <strong>{subjects.length - 1}</strong>
+                  <span>Subjects</span>
+                </div>
+                <div>
+                  <strong>{languages.length - 1}</strong>
+                  <span>Languages</span>
+                </div>
+                <div>
+                  <strong>{Math.round(totalHours).toLocaleString('en-US')}+</strong>
+                  <span>Study Hours</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </section>
@@ -391,8 +402,8 @@ export default function Learning() {
 
                         <div className="lux-crs-card__foot">
                           <div className="lux-crs-card__stats">
-                            {course.lectures && <span>{course.lectures} Lectures</span>}
-                            {course.duration && <span>{course.duration} {Number(course.duration) === 1 ? 'hr' : 'hrs'}</span>}
+                            {course.lectures && <span>{course.lectures} {course.lectures === '1' ? 'Lecture' : 'Lectures'}</span>}
+                            {durationOf(course) && <span>{durationOf(course)}</span>}
                           </div>
                           {course.url && (
                             <a
@@ -503,10 +514,10 @@ export default function Learning() {
                             </div>
                           </td>
                           <td data-label="Subject">
-                            <span className="lux-crs-pill lux-crs-pill--subject">{course.subject}</span>
+                            {course.subject && <span className="lux-crs-pill lux-crs-pill--subject">{course.subject}</span>}
                           </td>
                           <td data-label="Language">
-                            <span className="lux-crs-pill lux-crs-pill--lang">{course.language}</span>
+                            {course.language && <span className="lux-crs-pill lux-crs-pill--lang">{course.language}</span>}
                           </td>
                           <td data-label="Tutors" className="lux-crs-tutor">
                             {course.tutors}
@@ -515,7 +526,7 @@ export default function Learning() {
                             {course.lectures}
                           </td>
                           <td data-label="Duration (hrs)" className="lux-crs-num">
-                            {course.duration}
+                            {course.durationText || course.duration}
                           </td>
                           <td data-label="Status">
                             <span

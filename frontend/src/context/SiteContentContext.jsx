@@ -916,6 +916,7 @@ export function SiteContentProvider({ children }) {
     return {
       courses,
       freeCourses,
+      freeVersion: live?.freeVersion || null,
       freeCoursesText: freeCourses ? `${freeCourses.toLocaleString('en-US')}+` : '',
       users,
       teachers,

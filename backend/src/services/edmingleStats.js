@@ -1,8 +1,11 @@
+const crypto = require('crypto');
 const SiteContent = require('../models/SiteContent');
 const { isDbConnected } = require('../config/database');
 const { readLocalStore, writeLocalStore } = require('../utils/localStore');
+const { readFields, toList, buildCourse } = require('./courseFields');
 
 const SNAPSHOT_KEY = 'edmingle-last-known'; // separate document, never mixed with the CMS content ('main')
+const CATALOG_FORMAT = 2; // saved lists from before this format had guessed subjects and hours, so they are not reused
 const DEFAULT_REFRESH_MS = 5 * 60 * 1000; // Refresh live from Edmingle every 5 minutes
 
 let currentApiKey = (process.env.EDMINGLE_API_KEY || '').trim();
@@ -13,78 +16,6 @@ let inflightFreeCourses = null;
 let refreshTimer = null;
 let inflightLogin = null;
 const REQUEST_TIMEOUT_MS = 30 * 1000; // a hanging Edmingle request must never block later updates
-
-function stripHtml(html = '') {
-  return String(html || '')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function detectCourseSubject(name = '', desc = '', category = '') {
-  const cat = String(category || '').trim();
-  if (cat && !/^\d+$/.test(cat) && !/^(sanskrit|default|general|uncategorized|other|all|none|course|courses)$/i.test(cat)) return cat;
-  const text = `${name} ${desc}`.toLowerCase();
-  if (/\b(vyakarana|grammar|panini|ashtadhyayi|laghu|siddhanta|kaumudi|sandhi|samasa|dhatu|vibhakti|karaka|subanta|tinganta)\b/.test(text))
-    return 'Vyakarana & Grammar';
-  if (/\b(gita|geeta|vedanta|upanishad|brahma\s*sutra|shankara|advaita|bhagavad|tattvabodha|atman|vivekachudamani)\b/.test(text))
-    return 'Vedanta & Bhagavad Gita';
-  if (/\b(ramayana|mahabharata|sundarakanda|valmiki|purana|bhagavata|itihasa|yuddhakanda|ayodhyakanda)\b/.test(text))
-    return 'Ramayana & Itihasa';
-  if (/\b(stotra|sahasranama|ashtakam|suprabhatam|lalita|vishnu|shiva|devi|bhakti|gitagovinda|devotional|stotram|namavali|stotras)\b/.test(text))
-    return 'Devotional Texts & Stotras';
-  if (/\b(spoken|conversation|sambhashana|fluent|everyday|beginner|getting started|pravesha|parichaya|level\s*1|basic\s*sanskrit|learn\s*sanskrit)\b/.test(text))
-    return 'Spoken & Beginner Sanskrit';
-  if (/\b(veda|vedic|sukta|mantra|chanting|rudram|chamakam|purusha\s*sukta|taittiriya|rigveda|yajurveda|samaveda)\b/.test(text))
-    return 'Vedic Chanting & Mantras';
-  if (/\b(yoga|patanjali|sankhya|nyaya|mimamsa|darshana|tarka|vaisheshika|dharma\s*shastra|arthashastra|kautilya|rajaniti)\b/.test(text))
-    return 'Yoga & Darshana';
-  if (/\b(kavya|kalidasa|raghuvamsha|meghaduta|kumarasambhava|subhashita|panchatantra|hitopadesha|sahitya|chandas|alankara|natya|amarakosha)\b/.test(text))
-    return 'Kavya & Sahitya';
-  if (/\b(child|children|kids|youth|balavihara|camp|story|stories|junior|school|family)\b/.test(text))
-    return 'Children & Youth';
-  if (/\b(ganita|math|astronomy|ayurveda|iks|indian knowledge|science|vastu|sangeeta|music|script|sharada|grantha|devanagari)\b/.test(text))
-    return 'Indian Knowledge Systems';
-  return 'Sanskrit Studies';
-}
-
-function detectCourseLanguage(name = '', desc = '', detailLanguages = []) {
-  const fromApi = Array.isArray(detailLanguages)
-    ? detailLanguages.map((l) => String(l?.language_name || l || '').trim()).filter(Boolean)
-    : [];
-  if (fromApi.length > 0) return fromApi[0];
-  const titleText = String(name || '').toLowerCase();
-  const fullText = `${name} ${desc}`.toLowerCase();
-  if (/\bkannada\b/.test(titleText)) return 'Kannada';
-  if (/\btamil\b/.test(titleText)) return 'Tamil';
-  if (/\btelugu\b/.test(titleText)) return 'Telugu';
-  if (/\bhindi\b/.test(titleText)) return 'Hindi';
-  if (/\bmalayalam\b/.test(titleText)) return 'Malayalam';
-  if (/\bmarathi\b/.test(titleText)) return 'Marathi';
-  if (/\b(in sanskrit|sanskrit medium|संस्कृत)\b/.test(titleText)) return 'Sanskrit';
-  if (/\bin kannada\b/.test(fullText)) return 'Kannada';
-  if (/\bin tamil\b/.test(fullText)) return 'Tamil';
-  if (/\bin telugu\b/.test(fullText)) return 'Telugu';
-  if (/\bin hindi\b/.test(fullText)) return 'Hindi';
-  if (/\bin malayalam\b/.test(fullText)) return 'Malayalam';
-  return 'English';
-}
-
-function extractDurationHours(detailDuration, desc = '') {
-  const num = parseFloat(String(detailDuration || '').replace(/[^\d.]/g, ''));
-  if (Number.isFinite(num) && num > 0 && num < 500) return String(Math.round(num));
-  const hrMatch = String(desc || '').match(/(\d+(?:\.\d+)?)\s*(?:\+?\s*)?(?:hours?|hrs?)\b/i);
-  if (hrMatch) return String(Math.round(parseFloat(hrMatch[1])));
-  const clsMatch = String(desc || '').match(/(\d+)\s*(?:classes|sessions|lectures|episodes|lessons)\b/i);
-  if (clsMatch) return String(Math.max(1, Math.round(parseInt(clsMatch[1], 10) * 1)));
-  return '6';
-}
 
 function getConfig() {
   return {
@@ -269,7 +200,7 @@ async function restoreSnapshot() {
       ? (await SiteContent.findOne({ key: SNAPSHOT_KEY }).lean())?.data
       : readLocalStore().edmingle;
     if (!cachedStats && Number(saved?.stats?.courses) > 0) cachedStats = saved.stats;
-    if (!cachedFreeCourses && saved?.free?.items?.length > 0) {
+    if (!cachedFreeCourses && saved?.free?.format === CATALOG_FORMAT && saved.free.items?.length > 0) {
       cachedFreeCourses = { ...saved.free, fetchedMs: 0 }; // 0 = refresh from Edmingle at the next chance
     }
   } catch (err) {
@@ -280,7 +211,7 @@ async function restoreSnapshot() {
 /** Numbers for the website: total courses + free courses, always from the same place. */
 function getPublicStats() {
   if (!cachedStats) return null;
-  return { ...cachedStats, freeCourses: cachedFreeCourses?.count || null };
+  return { ...cachedStats, freeCourses: cachedFreeCourses?.count || null, freeVersion: cachedFreeCourses?.version || null };
 }
 
 async function fetchLiveEdmingleStats() {
@@ -378,129 +309,157 @@ function applyEdmingleStatsToContent(contentData) {
   return next;
 }
 
+/**
+ * The public course list that sanskritfromhome.org itself shows, with teacher, subject, language, hours, lectures,
+ * picture and the correct course link for each course.
+ */
+async function fetchPublicListing() {
+  const { instituteId } = getConfig();
+  const byId = new Map();
+  for (let page = 1; page <= 20; page += 1) {
+    const res = await edmingleGet(
+      `/institute/${encodeURIComponent(instituteId)}/courses?get_tutors=1&get_tags=1&get_student_count=1` +
+        `&course_tag_ids=3,4,5,8,23,24,25&order_by=DESC&per_page=1000&page=${page}`
+    );
+    if (!Array.isArray(res?.institute_courses)) throw new Error(`Edmingle public list unavailable (code ${res?.code})`);
+    res.institute_courses.forEach((d) => (d?.course_bundles || []).forEach((b) => byId.set(String(b.bundle_id), b)));
+    if (!res.page_context?.has_more_page) break;
+  }
+  if (byId.size === 0) throw new Error('Edmingle public list is empty');
+  return byId;
+}
+
+const PRICE_RECHECK_MS = 6 * 60 * 60 * 1000;
+const checkedPrices = new Map(); // bundle_id -> { paid, detail, at }: only new courses need a separate price request
+
+async function checkPrice(bundleId) {
+  const known = checkedPrices.get(bundleId);
+  if (known && Date.now() - known.at < PRICE_RECHECK_MS) return known;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
+    try {
+      const detail = (await edmingleGet(`/bundles/${bundleId}`))?.bundle;
+      if (detail) {
+        const entry = {
+          paid: Number(detail.cost || 0) > 0 || Number(detail.actual_cost || 0) > 0,
+          detail: {
+            img_url: detail.img_url,
+            institution_bundle_id: detail.institution_bundle_id,
+            bundle_description: detail.bundle_description,
+          },
+          at: Date.now(),
+        };
+        checkedPrices.set(bundleId, entry);
+        return entry;
+      }
+    } catch {
+      // try again
+    }
+  }
+  return known || null;
+}
+
 async function fetchLiveFreeCourses(forceRefresh = false) {
-  const MAX_AGE_MS = 15 * 60 * 1000;
+  const MAX_AGE_MS = 4 * 60 * 1000;
   if (!forceRefresh && cachedFreeCourses && Date.now() - cachedFreeCourses.fetchedMs < MAX_AGE_MS) {
     return cachedFreeCourses;
   }
   if (inflightFreeCourses) return inflightFreeCourses;
 
   inflightFreeCourses = (async () => {
-    const cfg = getConfig();
     const t0 = Date.now();
     try {
-      if (!currentApiKey) {
-        currentApiKey = (process.env.EDMINGLE_API_KEY || '').trim();
-        if (!currentApiKey) await loginForFreshKey();
-      }
-
-      const [uniqueBundles, coursesRes] = await Promise.all([
+      const [records, coursesRes, listing] = await Promise.all([
         fetchUniquePublishedBundles(),
         edmingleGet('/organization/courses?page=1&per_page=2000'),
+        fetchPublicListing().catch((err) => {
+          console.warn('[Edmingle] Public course list failed, using course records:', err.message);
+          return null;
+        }),
       ]);
-
       if (!Array.isArray(coursesRes?.courses)) {
         throw new Error(`Edmingle course prices unavailable (code ${coursesRes?.code})`);
       }
-      const courseMetaMap = new Map();
-      for (const c of coursesRes.courses) {
-        courseMetaMap.set(String(c.course_id), {
-          cost: Number(c.cost || 0),
-          category: String(c.category || '').trim(),
-          img: String(c.img_url || '').trim(),
-        });
+      const innerCourses = new Map(coursesRes.courses.map((c) => [String(c.course_id), c]));
+      const recordById = new Map(records.map((b) => [String(b.bundle_id), b]));
+
+      // Free courses a visitor can really open. New ones appear by themselves at the next sync.
+      const candidates = new Map(); // course name -> { listed, record }
+      const add = (listed, record) => {
+        const course = listed || record;
+        const key = String(course.bundle_name || '').trim().toLowerCase();
+        const learners = (c) => Number(c?.listed?.student_count ?? c?.record?.enrollments ?? 0);
+        const entry = { listed, record };
+        if (key && (!candidates.has(key) || learners(entry) > learners(candidates.get(key)))) candidates.set(key, entry);
+      };
+      if (listing) {
+        for (const [id, listed] of listing) {
+          const isCourse = toList(readFields(listed, null).Type).length > 0; // learning programmes have no Type
+          const isClosedAndUnused = !Number(listed.student_count) && !Number(listed.is_course_enrollment_allowed);
+          const isPaid = Number(listed.cost || 0) > 0 || Number(listed.actual_cost || 0) > 0;
+          if (isCourse && !isClosedAndUnused && !isPaid) add(listed, recordById.get(id));
+        }
+      } else {
+        records.forEach((record) => add(null, record));
       }
 
-      // Verify bundle-level cost === 0 in fast parallel batches (concurrency 25) so ZERO paid courses slip through
-      const CONCURRENCY = 25;
-      const verifiedFree = [];
+      const queue = Array.from(candidates.values());
+      const items = [];
       let unchecked = 0; // courses whose price Edmingle did not return
       const lastFree = new Map((cachedFreeCourses?.items || []).map((item) => [item.id, item]));
-      for (let i = 0; i < uniqueBundles.length; i += CONCURRENCY) {
-        const chunk = uniqueBundles.slice(i, i + CONCURRENCY);
+      const CONCURRENCY = 25;
+      for (let i = 0; i < queue.length; i += CONCURRENCY) {
         const results = await Promise.all(
-          chunk.map(async (b) => {
-            const cids = Array.isArray(b.course_ids) ? b.course_ids.map(String) : [];
-            const innerPaid = cids.some((id) => (courseMetaMap.get(id)?.cost || 0) > 0);
-            if (innerPaid) return null;
-
-            let detail = null;
-            for (let attempt = 0; attempt < 3 && !detail; attempt += 1) {
-              if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
-              try {
-                const dRes = await edmingleGet(`/bundles/${b.bundle_id}`);
-                detail = dRes?.bundle || null;
-              } catch {
-                detail = null;
-              }
-            }
-            if (!detail) {
+          queue.slice(i, i + CONCURRENCY).map(async ({ listed, record }) => {
+            const course = listed || record;
+            const id = String(course.bundle_id);
+            const inner = (course.course_ids || []).map((cid) => innerCourses.get(String(cid))).filter(Boolean);
+            if (inner.some((c) => Number(c.cost || 0) > 0)) return null;
+            const price = await checkPrice(id);
+            if (!price) {
               unchecked += 1;
               // Price unknown: keep what we knew last time, never guess that a course is free
-              return lastFree.get(`edm-${b.bundle_id}`) || null;
+              return lastFree.get(`edm-${id}`) || null;
             }
-
-            const bCost = Number(detail.cost || 0);
-            const bActual = Number(detail.actual_cost || 0);
-            if (bCost > 0 || bActual > 0) return null; // Paid course — strictly excluded!
-
-            const cfs = Array.isArray(b.customfield_data) ? b.customfield_data : [];
-            const typeVal = cfs.find((c) => c.field_display_name === 'Type')?.field_value || 'Free Course';
-            const statusVal = cfs.find((c) => c.field_display_name === 'Status')?.field_value || 'Ongoing';
-            const firstCourseMeta = cids.map((id) => courseMetaMap.get(id)).find(Boolean) || {};
-            const slug = String(b.pretty_name || '').trim();
-            const courseUrl = slug
-              ? `https://www.sanskritfromhome.org/course-details/${slug}-${b.bundle_id}`
-              : `https://www.sanskritfromhome.org/course-details/${b.bundle_id}`;
-
-            const cleanName = String(b.bundle_name || '').trim();
-            const cleanDesc = stripHtml(b.bundle_description || detail?.bundle_description || '');
-
-            return {
-              sl: String(b.bundle_id),
-              id: `edm-${b.bundle_id}`,
-              name: cleanName,
-              url: courseUrl,
-              nature: String(typeVal).trim() || 'Free Course',
-              subject: detectCourseSubject(cleanName, cleanDesc, firstCourseMeta.category),
-              language: detectCourseLanguage(cleanName, cleanDesc, detail?.languages),
-              description: cleanDesc,
-              tutors: 'Vyoma Sanskrit Scholars',
-              lectures: '',
-              duration: extractDurationHours(detail?.duration, cleanDesc),
-              status: String(statusVal).split(',')[0].trim() || 'Ongoing',
-              image: String(b.img_url || detail?.img_url || firstCourseMeta.img || '').trim(),
-              enrollments: Number(b.enrollments || 0),
-              free: true,
-            };
+            if (price.paid) return null; // Paid course — strictly excluded!
+            return buildCourse({ listed, record, detail: price.detail, fallbackImage: inner[0]?.img_url });
           })
         );
-        for (const item of results) {
-          if (item && item.name) verifiedFree.push(item);
-        }
+        items.push(...results.filter((item) => item?.name));
       }
 
-      if (verifiedFree.length === 0) throw new Error('Edmingle returned no free courses');
-      const mostlyChecked = unchecked <= uniqueBundles.length * 0.05;
+      if (items.length === 0) throw new Error('Edmingle returned no free courses');
+      const mostlyChecked = unchecked <= queue.length * 0.05;
       if (unchecked > 0) console.warn(`[Edmingle] ${unchecked} course prices could not be checked.`);
       if (!mostlyChecked && cachedFreeCourses) return cachedFreeCourses; // Edmingle trouble: keep the last good list
+      // The simpler record list must not replace a complete list that has teachers and correct links
+      if (!listing && cachedFreeCourses?.detailsFrom === 'public-list') return cachedFreeCourses;
 
-      // Sort by popularity (enrollments desc) so the richest courses appear first
-      verifiedFree.sort((a, b) => (b.enrollments || 0) - (a.enrollments || 0));
+      // Upcoming and ongoing courses first (so newly added ones are seen), then the most popular
+      const order = (item) => (/upcoming/i.test(item.status) ? 0 : /ongoing/i.test(item.status) ? 1 : 2);
+      items.sort((a, b) => order(a) - order(b) || b.enrollments - a.enrollments);
+
+      // Changes only when something visitors see changes (not for every new enrolment)
+      const visible = items.map(({ enrollments, ...rest }) => rest).sort((a, b) => a.id.localeCompare(b.id));
+      const version = crypto.createHash('sha1').update(JSON.stringify(visible)).digest('hex').slice(0, 12);
+      const changed = version !== cachedFreeCourses?.version;
 
       cachedFreeCourses = {
-        items: verifiedFree,
-        count: verifiedFree.length,
+        items,
+        count: items.length,
+        version,
+        format: CATALOG_FORMAT,
+        detailsFrom: listing ? 'public-list' : 'course-records',
         updatedAt: new Date().toISOString(),
         fetchedMs: Date.now(),
         source: 'edmingle-live-free',
       };
-      if (mostlyChecked) {
+      if (mostlyChecked && changed) {
         const { fetchedMs, ...toSave } = cachedFreeCourses;
         await saveSnapshot({ free: toSave });
       }
       console.log(
-        `[Edmingle] Live FREE courses synced in ${Date.now() - t0} ms -> ${verifiedFree.length} free courses (paid excluded).`
+        `[Edmingle] Live FREE courses synced in ${Date.now() - t0} ms -> ${items.length} free courses (${cachedFreeCourses.detailsFrom}).`
       );
       return cachedFreeCourses;
     } catch (err) {
