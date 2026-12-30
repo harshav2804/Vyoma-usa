@@ -161,7 +161,7 @@ export const DEFAULT_MATCHING_COMPANIES = [
   { id: 'mc-14', name: 'Verizon', domain: 'verizon.com', program: 'Gift & Volunteer Match' },
   { id: 'mc-15', name: 'Comcast', domain: 'comcast.com', program: 'Corporate Gift Match' },
   { id: 'mc-16', name: 'Netflix', domain: 'netflix.com', program: 'Corporate Gift Match' },
-  { id: 'mc-17', name: 'U S Bank Foundation', domain: 'usbank.com', program: 'Foundation Gift Match' },
+  { id: 'mc-17', name: 'U.S. Bank Foundation', domain: 'usbank.com', program: 'Foundation Gift Match' },
   { id: 'mc-18', name: 'RBC', domain: 'rbc.com', program: 'Corporate Gift Match' },
   { id: 'mc-19', name: 'HPI', domain: 'hp.com', program: 'Corporate Gift Match' },
   { id: 'mc-20', name: 'CDK Global', domain: 'cdkglobal.com', program: 'Corporate Gift Match' },
@@ -171,10 +171,10 @@ export const DEFAULT_MATCHING_COMPANIES = [
 
 export const DEFAULT_GALLERY = [
   { id: 'g1', src: mongoMedia('6b0e51ecbd291c5db1e2591a'), title: 'Leadership Lessons from Indic Texts', place: 'MIT · Cambridge, MA', album: 'tour-2024', tag: 'MIT & Universities' },
-  { id: 'g2', src: mongoMedia('6b0e51f0bd291c5db1e25953'), title: 'Leadership Lessons on Ramayana', place: 'Google · Mountain View, CA', album: 'tour-2024', tag: 'Corporate & Talks' },
-  { id: 'g3', src: mongoMedia('6b0e51f0bd291c5db1e25956'), title: 'Management Lessons from Sundarakanda', place: 'University of Texas · Austin, TX', album: 'tour-2024', tag: 'MIT & Universities' },
+  { id: 'g2', src: mongoMedia('6b0e51f0bd291c5db1e25953'), title: 'Leadership Lessons on Rāmāyaṇa', place: 'Google · Mountain View, CA', album: 'tour-2024', tag: 'Corporate & Talks' },
+  { id: 'g3', src: mongoMedia('6b0e51f0bd291c5db1e25956'), title: 'Management Lessons from Sundarakāṇḍa', place: 'University of Texas · Austin, TX', album: 'tour-2024', tag: 'MIT & Universities' },
   { id: 'g4', src: mongoMedia('6b0e51f0bd291c5db1e25959'), title: 'Children’s Sanskrit Summer Camp', place: 'Austin · Round Rock, TX', album: 'tour-2024', tag: 'Youth & Community' },
-  { id: 'g5', src: mongoMedia('6b0e51f1bd291c5db1e2595c'), title: 'Nine Gems from Sundarakanda', place: 'Chinmaya Mission · Andover, MA', album: 'tour-2024', tag: 'Youth & Community' },
+  { id: 'g5', src: mongoMedia('6b0e51f1bd291c5db1e2595c'), title: 'Nine Gems from Sundarakāṇḍa', place: 'Chinmaya Mission · Andover, MA', album: 'tour-2024', tag: 'Youth & Community' },
   { id: 'g6', src: mongoMedia('6b0e51f1bd291c5db1e2595f'), title: 'Power of Sanskrit & Indian Knowledge Systems', place: 'Vyoma USA · IKS Session', album: 'tour-2024', tag: 'MIT & Universities' },
   { id: 'g7', src: mongoMedia('6b0e51f1bd291c5db1e25962'), title: 'Interactive Discourse at MIT', place: 'MIT · Cambridge, MA', album: 'tour-2024', tag: 'MIT & Universities' },
   { id: 'g8', src: mongoMedia('6b0e51f2bd291c5db1e25965'), title: 'Engaged Audience at Google Mountain View', place: 'Google · Mountain View, CA', album: 'tour-2024', tag: 'Corporate & Talks' },
@@ -232,7 +232,7 @@ export const DEFAULT_PORTALS = [
     href: 'https://www.sanskritfromhome.org/',
     image: IMAGES.sfhPlatform.src,
     description:
-      'Live and pre-recorded Sanskrit courses in stotras, grammar (vyakarana), Vedanta, and yoga—accessible to learners of every age and background.',
+      'Live and pre-recorded Sanskrit courses in stotras, grammar (vyākaraṇa), Vedānta, and yoga—accessible to learners of every age and background.',
     secondaryHref: '/courses',
     secondaryLabel: 'Browse {courses} Courses',
     featured: true,
@@ -286,7 +286,7 @@ export const DEFAULT_PORTALS = [
     secondaryHref: '/apps',
     secondaryLabel: 'View Apps Page',
     description:
-      'Official Vyoma Samskrita-Seva mobile apps including Sanskrit From Home on Google Play Store and Apple iOS App Store.',
+      'Official Vyoma Saṃskṛta-Sevā mobile apps including Sanskrit From Home on Google Play Store and Apple iOS App Store.',
     featured: false,
   },
 ];
@@ -879,6 +879,7 @@ export function SiteContentProvider({ children }) {
 
   // Pages that stay open update by themselves: every minute, and as soon as the visitor returns to the tab
   const [polledStats, setPolledStats] = useState(null);
+  const shownStatsRef = useRef(null);
   useEffect(() => {
     let active = true;
     let lastCheck = Date.now();
@@ -888,7 +889,11 @@ export function SiteContentProvider({ children }) {
       cmsApi
         .getEdmingleStats()
         .then((res) => {
-          if (active && Number(res?.stats?.courses) > 0) setPolledStats(res.stats);
+          const fresh = res?.stats;
+          if (!active || !(Number(fresh?.courses) > 0)) return;
+          // Redraw the page only when a number really changed
+          const same = (a) => a && ['courses', 'users', 'teachers', 'freeCourses', 'freeVersion'].every((k) => a[k] === fresh[k]);
+          if (!same(shownStatsRef.current)) setPolledStats(fresh);
         })
         .catch(() => {}); // keep the numbers already shown
     };
@@ -903,6 +908,7 @@ export function SiteContentProvider({ children }) {
 
   const liveStats = useMemo(() => {
     const live = newestStats(content.edmingleStats, polledStats);
+    shownStatsRef.current = live;
     const statList = Array.isArray(content.stats) ? content.stats : STATS;
     const findVal = (matcher, idx, fallback) => {
       const hit = statList.find((s) => matcher.test(String(s?.label || ''))) || statList[idx];

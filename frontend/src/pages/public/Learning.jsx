@@ -153,13 +153,13 @@ export default function Learning() {
           <p className="lux-support__eyebrow">
             <span className="lux-head__dot" aria-hidden="true" />
             <ShinyText>
-              {liveFreeCourses ? 'Live from Edmingle · Free Courses Only' : loadingLive ? 'Syncing Live Free Courses…' : 'Vyoma Saṃskṛta-Pāṭhaśālā · Free Courses'}
+              Vyoma Saṃskṛta-Pāṭhaśālā · Free Courses
             </ShinyText>
           </p>
           <SplitText text="Free Sanskrit Courses Directory." as="h1" id="courses-title" className="lux-gal-hero__title" />
           <p className="lux-gal-hero__lead">
             Vyoma offers {liveStats.coursesText} Sanskrit courses. Explore {freeCount ? `all ${freeCount}` : 'the'} free
-            courses here, synced live from Vyoma’s learning platform—spanning Vyakarana, Vedanta, Yoga, Ganita, Devotional Texts, and Indian Knowledge Systems.
+            courses here, spanning Vyākaraṇa, Vedānta, Yoga, Gaṇita, Devotional Texts, and Indian Knowledge Systems.
           </p>
 
           <div className="lux-crs-summary">
@@ -167,24 +167,24 @@ export default function Learning() {
               <strong>{liveStats.coursesText}</strong>
               <span>Total Courses</span>
             </div>
-            {freeCount ? (
+            {freeCount || loadingLive ? (
               <div>
-                <strong>{freeCount}</strong>
+                <strong>{freeCount || '…'}</strong>
                 <span>Free Courses</span>
               </div>
             ) : null}
-            {isLive && (
+            {(isLive || loadingLive) && (
               <>
                 <div>
-                  <strong>{subjects.length - 1}</strong>
+                  <strong>{isLive ? subjects.length - 1 : '…'}</strong>
                   <span>Subjects</span>
                 </div>
                 <div>
-                  <strong>{languages.length - 1}</strong>
+                  <strong>{isLive ? languages.length - 1 : '…'}</strong>
                   <span>Languages</span>
                 </div>
                 <div>
-                  <strong>{Math.round(totalHours).toLocaleString('en-US')}+</strong>
+                  <strong>{isLive ? `${Math.round(totalHours).toLocaleString('en-US')}+` : '…'}</strong>
                   <span>Study Hours</span>
                 </div>
               </>
@@ -279,9 +279,9 @@ export default function Learning() {
                     Showing <strong>{paged.length}</strong> of <strong>{filtered.length}</strong> free courses
                   </>
                 ) : loadingLive ? (
-                  'Loading the live course list…'
+                  'Loading courses…'
                 ) : (
-                  'Showing a saved list while the live course list reconnects…'
+                  'Some courses may not be shown right now. Please check back soon.'
                 )}
               </span>
               <div className="lux-crs-meta__right">
@@ -310,7 +310,13 @@ export default function Learning() {
             </div>
           </BlurReveal>
 
-          {viewMode === 'cards' ? (
+          {loadingLive && !isLive ? (
+            <div className="lux-crs-card-grid" aria-hidden="true">
+              {[0, 1, 2, 3, 4, 5].map((n) => (
+                <div className="lux-crs-card is-loading" key={n} />
+              ))}
+            </div>
+          ) : viewMode === 'cards' ? (
             paged.length === 0 ? (
               <div className="lux-crs-empty-card">
                 No courses match your search criteria. Try clearing filters.
@@ -347,7 +353,6 @@ export default function Learning() {
                             <small>{course.subject || 'Vyoma Course'}</small>
                           </div>
                         )}
-                        <span className="lux-crs-card__sl">#{course.sl}</span>
                         {course.status && (
                           <span
                             className={`lux-crs-card__status ${
@@ -429,7 +434,7 @@ export default function Learning() {
               <table className="lux-crs-table">
                 <thead>
                   <tr>
-                    <th>Sl.</th>
+                    <th>No.</th>
                     <th>Course Name &amp; Description</th>
                     <th>Subject</th>
                     <th>Language</th>
@@ -447,7 +452,7 @@ export default function Learning() {
                       </td>
                     </tr>
                   ) : (
-                    paged.map((course) => {
+                    paged.map((course, idx) => {
                       const key = `${course.sl}-${course.name}`;
                       const isOpen = expandedSl === course.sl;
                       const hasImg = Boolean(course.image) && !brokenImgs[key];
@@ -457,8 +462,8 @@ export default function Learning() {
                           : course.description;
                       return (
                         <tr key={key}>
-                          <td data-label="Sl. No" className="lux-crs-sl">
-                            {course.sl}
+                          <td data-label="No." className="lux-crs-sl">
+                            {(safePage - 1) * effectiveSize + idx + 1}
                           </td>
                           <td data-label="Course" className="lux-crs-name-cell">
                             <div className="lux-crs-row-flex">
@@ -548,7 +553,7 @@ export default function Learning() {
           )}
 
           {/* Pagination Controls */}
-          {totalPages > 1 && (
+          {totalPages > 1 && !(loadingLive && !isLive) && (
             <div className="lux-crs-pager" aria-label="Courses pagination">
               <button
                 type="button"

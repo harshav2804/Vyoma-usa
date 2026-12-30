@@ -4,9 +4,8 @@ import SeoGeoTracker from '../components/common/SeoGeoTracker';
 import LogoIntro from '../components/common/LogoIntro';
 import PublicLayout from '../layouts/PublicLayout';
 import Home from '../pages/public/Home';
-import SmartImage from '../components/common/SmartImage';
 import Button from '../components/common/Button';
-import { LINKS, SITE_PAGES, IMAGES } from '../utils/constants';
+import { MOVED_PAGES, SITE_PAGES } from '../utils/constants';
 
 // Named chunk loaders so we can prefetch pages on hover & idle for 0ms route switching
 const loadGallery = () => import('../pages/public/Gallery');
@@ -68,45 +67,83 @@ function normalizePath(p) {
   return (p || '/').replace(/\/+$/, '') || '/';
 }
 
-function PageFallback() {
-  return (
-    <div style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', color: '#0756A6', fontWeight: 700 }}>
-      Loading…
-    </div>
+// Opens the right page for an old address before anything is drawn
+function resolveMoved(url) {
+  const target = MOVED_PAGES[normalizePath(url.pathname)];
+  return target ? new URL(`${target.split('#')[0]}${url.search}${target.includes('#') ? `#${target.split('#')[1]}` : ''}`, url.origin) : url;
+}
+
+/**
+ * Scrolls to a section: waits for the page to load, then keeps the section in place while pictures above it
+ * are still loading. Stops at once when the visitor scrolls, taps or types.
+ */
+let sectionTimer = null;
+const stopSectionScroll = () => clearTimeout(sectionTimer);
+
+function scrollToSection(id) {
+  stopSectionScroll();
+  const started = Date.now();
+  let foundAt = 0;
+  const step = () => {
+    const el = document.getElementById(id);
+    const now = Date.now();
+    if (el) {
+      if (!foundAt) foundAt = now;
+      const offset = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      if (Math.abs(el.getBoundingClientRect().top - offset) > 4) el.scrollIntoView({ behavior: 'instant', block: 'start' });
+    }
+    if (foundAt ? now - foundAt < 2500 : now - started < 5000) sectionTimer = setTimeout(step, 150);
+  };
+  step();
+}
+
+/* Remembers how far each visited page was scrolled, so Back returns to the same place */
+const PLACES_KEY = 'vyoma_usa_places_v1';
+let places = {};
+let entryId = '';
+
+const newEntryId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+function rememberPlace() {
+  if (entryId) places[entryId] = Math.round(window.scrollY);
+}
+
+function returnToPlace(y) {
+  stopSectionScroll();
+  const started = Date.now();
+  const step = () => {
+    // The page may still be loading and not be tall enough yet
+    const room = document.documentElement.scrollHeight - window.innerHeight;
+    window.scrollTo({ top: Math.min(y, room), left: 0, behavior: 'instant' });
+    if (room < y && Date.now() - started < 3000) sectionTimer = setTimeout(step, 60);
+  };
+  requestAnimationFrame(step);
+}
+
+if (typeof window !== 'undefined') {
+  try {
+    places = JSON.parse(window.sessionStorage.getItem(PLACES_KEY)) || {};
+    window.history.scrollRestoration = 'manual';
+  } catch {
+    // places are simply not remembered
+  }
+  window.addEventListener('pagehide', () => {
+    rememberPlace();
+    try {
+      window.sessionStorage.setItem(PLACES_KEY, JSON.stringify(Object.fromEntries(Object.entries(places).slice(-60))));
+    } catch {
+      // ignore
+    }
+  });
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((type) =>
+    window.addEventListener(type, stopSectionScroll, { passive: true })
   );
 }
 
-function RoutePage({ page, path }) {
-  const related = Object.entries(SITE_PAGES).filter(([href]) => href !== path && href.startsWith(`${path}/`));
-  const primaryHref = path === '/donate' ? LINKS.donate : path === '/learning' ? LINKS.sanskritFromHome : path === '/contact' ? 'mailto:support@vyomausa.org' : '/contact';
-  const primaryLabel = path === '/donate' ? 'Donate to Vyoma' : path === '/learning' ? 'Explore Sanskrit From Home' : path === '/contact' ? 'Email Vyoma' : 'Connect with Vyoma';
-
+function PageFallback() {
   return (
-    <div className="route-page">
-      <section className="route-page__hero" aria-labelledby="route-title">
-        <SmartImage image={IMAGES.manuscriptNepal} sizes="100vw" priority className="route-page__image" />
-        <div className="route-page__veil" aria-hidden="true" />
-        <div className="container route-page__copy">
-          <p className="route-page__eyebrow">{page.eyebrow}</p>
-          <h1 id="route-title">{page.title}</h1>
-          <p>{page.description}</p>
-          <Button href={primaryHref} variant="light" size="lg" external={path === '/donate' || path === '/learning'}>{primaryLabel}</Button>
-        </div>
-      </section>
-      <section className="route-page__body section">
-        <div className="container route-page__body-inner">
-          <p className="route-page__breadcrumb"><a href="/">Home</a><span>/</span>{page.title}</p>
-          <div className="route-page__statement">
-            <p className="editorial-heading__eyebrow">Vyoma Sanskrit E-Learning Inc.</p>
-            <h2>Preserving knowledge.<br /><em>Connecting generations.</em></h2>
-          </div>
-          <div className="route-page__aside">
-            <p>Vyoma is a U.S. nonprofit educational organization supporting Sanskrit education through technology, teaching and community initiatives.</p>
-            {related.length > 0 && <nav aria-label={`Related ${page.title} pages`}><h3>Explore this section</h3><ul>{related.map(([href, child]) => <li key={href}><a href={href}>{child.title}</a></li>)}</ul></nav>}
-            <a className="text-link" href="/contact">Questions? Contact our team <i aria-hidden="true" /></a>
-          </div>
-        </div>
-      </section>
+    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: '#0756A6', fontWeight: 700 }}>
+      Loading…
     </div>
   );
 }
@@ -116,20 +153,31 @@ function NotFound() {
 }
 
 export default function App() {
-  const [path, setPath] = useState(() => normalizePath(window.location.pathname));
+  const [path, setPath] = useState(() => {
+    const here = new URL(window.location.href);
+    const url = resolveMoved(here);
+    entryId = window.history.state?.vyId || newEntryId();
+    window.history.replaceState({ ...(window.history.state || {}), vyId: entryId }, '', `${url.pathname}${url.search}${url.hash}`);
+    return normalizePath(url.pathname);
+  });
   const isAdminRoute = path === '/vyomaadmin' || path.startsWith('/vyomaadmin/');
   const page = SITE_PAGES[path];
 
-  const navigateTo = useCallback((urlObj, replace = false) => {
+  const navigateTo = useCallback((requested, replace = false) => {
+    const urlObj = resolveMoved(requested);
+    stopSectionScroll();
     const nextPath = normalizePath(urlObj.pathname);
     const fullTarget = `${urlObj.pathname}${urlObj.search}${urlObj.hash}`;
+    const currentPath = normalizePath(window.location.pathname);
     const currentFull = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
     if (fullTarget !== currentFull) {
       if (replace) {
-        window.history.replaceState(null, '', fullTarget);
+        window.history.replaceState({ vyId: entryId }, '', fullTarget);
       } else {
-        window.history.pushState(null, '', fullTarget);
+        rememberPlace();
+        entryId = newEntryId();
+        window.history.pushState({ vyId: entryId }, '', fullTarget);
       }
     }
 
@@ -138,29 +186,34 @@ export default function App() {
     });
 
     if (urlObj.hash) {
-      const targetId = urlObj.hash.slice(1);
-      requestAnimationFrame(() => {
-        const el = document.getElementById(targetId);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else {
-          window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-        }
-      });
+      if (nextPath !== currentPath) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      setTimeout(() => scrollToSection(urlObj.hash.slice(1)), 60);
     } else {
-      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
+  }, []);
+
+  // A link from outside, such as /about#leadership, opens at that section
+  useEffect(() => {
+    const y = places[entryId];
+    if (y > 0) returnToPlace(y);
+    else if (window.location.hash.length > 1) scrollToSection(window.location.hash.slice(1));
   }, []);
 
   // Zero-lag SPA navigation: intercept internal <a> clicks + handle browser Back/Forward
   useEffect(() => {
-    const onPopState = () => {
+    const onPopState = (e) => {
+      // By now the address has changed but the old page is still on screen: note its place first
+      rememberPlace();
+      const nextId = e.state?.vyId;
+      entryId = nextId || newEntryId();
+      if (!nextId) window.history.replaceState({ ...(e.state || {}), vyId: entryId }, '');
       startTransition(() => {
         setPath(normalizePath(window.location.pathname));
       });
-      if (!window.location.hash) {
-        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-      }
+      const y = places[entryId];
+      if (y === undefined && window.location.hash.length > 1) scrollToSection(window.location.hash.slice(1));
+      else setTimeout(() => returnToPlace(y || 0), 30);
     };
 
     const onClick = (e) => {
@@ -247,7 +300,7 @@ export default function App() {
       : 'Vyoma USA | Preserving Knowledge. Connecting Generations.';
     const description =
       page?.description ||
-      'Vyoma Sanskrit E-Learning Inc. is a U.S. nonprofit educational organization making Sanskrit education accessible through technology, teaching and community initiatives.';
+      'Vyoma Sanskrit E-Learning Inc. is a U.S. non-profit educational organization making Sanskrit education accessible through technology, teaching and community initiatives.';
     document.title = title;
     document.querySelector('meta[name="description"]')?.setAttribute('content', description);
     document.querySelector('meta[property="og:title"]')?.setAttribute('content', title);
@@ -291,8 +344,6 @@ export default function App() {
                 <About />
               ) : path === '/privacy-policy' || path === '/privacy' ? (
                 <PrivacyPolicy />
-              ) : page ? (
-                <RoutePage page={page} path={path} />
               ) : (
                 <NotFound />
               )}

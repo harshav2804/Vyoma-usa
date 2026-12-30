@@ -96,10 +96,10 @@ const INITIATIVES = [
 
 const TOUR_GALLERY = [
   { image: IMAGES.mitTalk, title: 'Leadership Lessons from Indic Texts', place: 'MIT · Cambridge, MA' },
-  { image: IMAGES.googleMountainView, title: 'Leadership Lessons on Ramayana', place: 'Google · Mountain View, CA' },
-  { image: IMAGES.utAustin, title: 'Management Lessons from Sundarakanda', place: 'University of Texas · Austin, TX' },
+  { image: IMAGES.googleMountainView, title: 'Leadership Lessons on Rāmāyaṇa', place: 'Google · Mountain View, CA' },
+  { image: IMAGES.utAustin, title: 'Management Lessons from Sundarakāṇḍa', place: 'University of Texas · Austin, TX' },
   { image: IMAGES.austinCamp, title: 'Children’s Sanskrit Summer Camp', place: 'Austin · Round Rock, TX' },
-  { image: IMAGES.chinmayaAndover, title: 'Nine Gems from Sundarakanda', place: 'Chinmaya Mission · Andover, MA' },
+  { image: IMAGES.chinmayaAndover, title: 'Nine Gems from Sundarakāṇḍa', place: 'Chinmaya Mission · Andover, MA' },
   { image: IMAGES.mitAudience, title: 'Scholars & Seekers Gathering', place: 'MIT · USA Tour 2024' },
 ];
 
@@ -121,7 +121,7 @@ const COMMUNITY_LINKS = [
   {
     eyebrow: 'Official Catalog',
     title: 'Explore {courses} Sanskrit Courses',
-    text: 'Search and filter our complete directory of structured Sanskrit courses across Vyakarana, Vedanta, Yoga, and Stotras.',
+    text: 'Search and filter free Sanskrit courses across Vyākaraṇa, Vedānta, Yoga, and Stotras.',
     href: '/courses',
     image: IMAGES.vyomaIksCourse,
   },
@@ -150,7 +150,7 @@ function About() {
   const highlights = [
     { icon: 'book', title: 'Educational mission', desc: 'Non-profit, non-religious, non-political Sanskrit education for all.' },
     { icon: 'layers', title: 'Technology-enabled learning', desc: 'E-learning platforms, interactive tools, and live global classrooms.' },
-    { icon: 'globe', title: 'Global Sanskrit community', desc: 'Connecting teachers, scholars, and seekers across the US, India, and beyond.' },
+    { icon: 'globe', title: 'Global Sanskrit community', desc: 'Connecting teachers, scholars, and seekers across the U.S., India, and beyond.' },
   ];
 
   return (
@@ -922,7 +922,7 @@ const HERITAGE_TRIAD = [
   {
     sa: 'संस्कृतम्',
     en: 'The Language',
-    text: 'Structured online courses across Vyakarana, Vedanta, Stotras, and Yoga.',
+    text: 'Structured online courses across Vyākaraṇa, Vedānta, Stotras, and Yoga.',
     href: '/courses',
     cta: 'Browse Courses',
   },
@@ -942,6 +942,17 @@ const HERITAGE_TRIAD = [
   },
 ];
 
+function VerseText({ verse }) {
+  return (
+    <>
+      <p className="vy-wisdom-card__dev" lang="sa">{verse.dev}</p>
+      <p className="vy-wisdom-card__iast">{verse.iast}</p>
+      <p className="vy-wisdom-card__meaning">“{verse.meaning}”</p>
+      <footer>— {verse.source}</footer>
+    </>
+  );
+}
+
 function VyomaVerticalPillar() {
   const { content } = useSiteContent();
   const verses =
@@ -949,6 +960,7 @@ function VyomaVerticalPillar() {
       ? content.sanskritVerses
       : SANSKRIT_VERSES;
   const [verseIdx, setVerseIdx] = useState(0);
+  const sectionRef = useRef(null);
   const [paused, setPaused] = useState(false);
   const safeIdx = verseIdx % verses.length;
   const verse = verses[safeIdx];
@@ -956,13 +968,14 @@ function VyomaVerticalPillar() {
   useEffect(() => {
     if (paused || verses.length <= 1) return undefined;
     const timer = setInterval(() => {
+      if (sectionRef.current?.hasAttribute('data-away')) return; // off screen: nothing to change
       setVerseIdx((i) => (i + 1) % verses.length);
     }, 6500);
     return () => clearInterval(timer);
   }, [paused, verses.length]);
 
   return (
-    <section className="vy-vert section" id="vyoma-ethos" aria-labelledby="vyoma-wisdom-title">
+    <section ref={sectionRef} className="vy-vert section" id="vyoma-ethos" aria-labelledby="vyoma-wisdom-title">
       <div className="container vy-vert__wrap">
         {/* Clean Vertical V Y O M A Architectural Spine */}
         <div className="vy-vert__rail" aria-hidden="true">
@@ -1011,12 +1024,17 @@ function VyomaVerticalPillar() {
                 </div>
               </div>
 
-              <blockquote className="vy-wisdom-card__quote vy-wisdom-card__quote--anim" key={safeIdx}>
-                <p className="vy-wisdom-card__dev" lang="sa">{verse.dev}</p>
-                <p className="vy-wisdom-card__iast">{verse.iast}</p>
-                <p className="vy-wisdom-card__meaning">“{verse.meaning}”</p>
-                <footer>— {verse.source}</footer>
-              </blockquote>
+              <div className="vy-wisdom-card__stack">
+                <blockquote className="vy-wisdom-card__quote vy-wisdom-card__quote--anim" key={safeIdx}>
+                  <VerseText verse={verse} />
+                </blockquote>
+                {/* Invisible copies keep room for the longest verse, so the page never moves when the verse changes */}
+                {verses.map((v, i) => (
+                  <div className="vy-wisdom-card__quote vy-wisdom-card__room" aria-hidden="true" key={`room-${i}`}>
+                    <VerseText verse={v} />
+                  </div>
+                ))}
+              </div>
 
               <div className="vy-wisdom-card__timer" aria-hidden="true">
                 <span key={safeIdx} className={paused ? 'is-paused' : ''} />

@@ -45,7 +45,7 @@ export function SpotlightCard({ as: Tag = 'div', className = '', children, ...re
 
   const handleMove = (e) => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || e.pointerType !== 'mouse') return; // a tap must not move anything
     const rect = el.getBoundingClientRect();
     el.style.setProperty('--spot-x', `${e.clientX - rect.left}px`);
     el.style.setProperty('--spot-y', `${e.clientY - rect.top}px`);
@@ -55,7 +55,7 @@ export function SpotlightCard({ as: Tag = 'div', className = '', children, ...re
     <Tag
       ref={ref}
       className={`rb-spotlight ${className}`.trim()}
-      onMouseMove={handleMove}
+      onPointerMove={handleMove}
       {...rest}
     >
       {children}
@@ -175,7 +175,7 @@ export function TiltedFrame({ className = '', maxTilt = 6, children }) {
 
   const handleMove = (e) => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || e.pointerType !== 'mouse') return; // a tap must not move anything
     const rect = el.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width - 0.5;
     const py = (e.clientY - rect.top) / rect.height - 0.5;
@@ -196,8 +196,8 @@ export function TiltedFrame({ className = '', maxTilt = 6, children }) {
     <div
       ref={ref}
       className={`rb-tilt ${className}`.trim()}
-      onMouseMove={handleMove}
-      onMouseLeave={handleLeave}
+      onPointerMove={handleMove}
+      onPointerLeave={handleLeave}
     >
       <div className="rb-tilt__inner">
         {children}
@@ -283,13 +283,21 @@ export function MarqueeTrack({ children, reverse = false, slow = false, classNam
  * React Bits–style Magnet:
  * Smoothly pulls interactive CTAs toward the cursor on hover and springs back on leave.
  */
-export function Magnet({ children, strength = 0.24, className = '' }) {
+export function Magnet({ children, strength = 0.14, className = '' }) {
   const ref = useRef(null);
+  const homeRef = useRef(null);
+
+  // Remember where the button rests. Measuring it while it moves made it shake under the cursor.
+  const onEnter = (e) => {
+    if (e.pointerType !== 'mouse' || !ref.current) return;
+    const rect = ref.current.getBoundingClientRect();
+    homeRef.current = { left: rect.left, top: rect.top + window.scrollY, width: rect.width, height: rect.height };
+  };
 
   const onMove = (e) => {
     const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
+    if (!el || !homeRef.current || e.pointerType !== 'mouse') return;
+    const rect = { ...homeRef.current, top: homeRef.current.top - window.scrollY };
     const dx = (e.clientX - (rect.left + rect.width / 2)) * strength;
     const dy = (e.clientY - (rect.top + rect.height / 2)) * strength;
     el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
@@ -305,8 +313,9 @@ export function Magnet({ children, strength = 0.24, className = '' }) {
     <span
       ref={ref}
       className={`rb-magnet ${className}`.trim()}
-      onMouseMove={onMove}
-      onMouseLeave={onLeave}
+      onPointerEnter={onEnter}
+      onPointerMove={onMove}
+      onPointerLeave={onLeave}
     >
       {children}
     </span>

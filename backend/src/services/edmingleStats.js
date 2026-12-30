@@ -394,8 +394,13 @@ async function fetchLiveFreeCourses(forceRefresh = false) {
       };
       if (listing) {
         for (const [id, listed] of listing) {
-          const isCourse = toList(readFields(listed, null).Type).length > 0; // learning programmes have no Type
-          const isClosedAndUnused = !Number(listed.student_count) && !Number(listed.is_course_enrollment_allowed);
+          const fields = readFields(listed, null);
+          const isCourse = toList(fields.Type).length > 0; // learning programmes have no Type
+          // Finished courses nobody can join are left out. New and upcoming ones always show, even with no learners yet
+          const isClosedAndUnused =
+            /completed/i.test(toList(fields.Status)[0] || '') &&
+            !Number(listed.student_count) &&
+            !Number(listed.is_course_enrollment_allowed);
           const isPaid = Number(listed.cost || 0) > 0 || Number(listed.actual_cost || 0) > 0;
           if (isCourse && !isClosedAndUnused && !isPaid) add(listed, recordById.get(id));
         }

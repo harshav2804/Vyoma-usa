@@ -914,3 +914,77 @@ a.lux-honor-all {
     overflow-wrap: anywhere;
   }
 }
+
+/* Cards opened by a link such as /our-work#research stop below the fixed menu bar */
+.lux-area-card[id] {
+  scroll-margin-top: 130px;
+}
+
+/* --------------------------------------------------------------------------
+   Smoothness
+   -------------------------------------------------------------------------- */
+/* Endless decorations rest while off screen (utils/calmMotion.js) */
+[data-away] :is(
+  .rb-shiny, .rb-grad-text, .rb-star-border__ring, .rb-motes__dot, .rb-marquee__track, .rb-float,
+  .lux-about__seal, .lux-support__ring, .lux-footer__letter, .lux-patron-card__ring,
+  .lux-sanctuary__orbit--outer, .lux-sanctuary__orbit--inner, .lux-test-video-card__pulse,
+  .noir-cinema__ring, .vy-vert__rail-letters span, .sutra-band__track, .vy-wisdom-card__timer span
+) {
+  animation-play-state: paused !important;
+}
+
+/* Colour effects on text are redrawn by the processor 60 times a second: too heavy for phones and tablets */
+@media (max-width: 959px), (hover: none) {
+  html body :is(.rb-shiny, .rb-grad-text, .lux-footer__letter, .vy-vert__rail-letters span) {
+    animation: none !important;
+  }
+
+  html body .rb-grad-text {
+    background-position: 0 50%;
+  }
+
+  html body .lux-footer__letter {
+    background-position: 60% 50%;
+  }
+
+  html body .vy-vert__rail-letters span {
+    color: #0756a6;
+    -webkit-text-stroke-color: #0756a6;
+  }
+}
+
+/* A finger leaves no "hover" behind after a tap */
+@media (hover: none) {
+  html body :is(.rb-magnet, .rb-tilt__inner) {
+    transform: none !important;
+  }
+}
+
+/* Course cards while the list is loading: same size as real cards, so nothing jumps */
+.lux-crs-card.is-loading {
+  min-height: 26rem;
+  background: linear-gradient(180deg, #e3f0fb 0 42%, #ffffff 42%);
+}
+
+/* Draw sections before they are needed: drawing them late made scrolling stutter */
+html body :is(.ev-band, .lux-work, .lux-wisdom, .lux-patrons, .lux-founders, .lux-give, .lux-footer, .lux-band, .lux-init, .lux-sanctuary, .dn-section) {
+  content-visibility: visible;
+}
+
+.vy-wisdom-card__stack {
+  display: grid;
+}
+
+.vy-wisdom-card__stack > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.vy-wisdom-card__room {
+  visibility: hidden;
+}
+
+/* Room for the app picture before it arrives (its own shape is used once loaded) */
+.noir-device__art {
+  aspect-ratio: auto 908 / 886;
+}

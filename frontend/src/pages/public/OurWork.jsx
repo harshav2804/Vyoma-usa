@@ -26,7 +26,7 @@ const CORE_AREAS = [
     tag: 'E-Learning & Workshops',
     title: 'Sanskrit Education',
     description:
-      'Structured self-paced courses, live webinars, 1-on-1 faculty instruction, and in-person workshops welcoming learners of all ages—from beginners to advanced Shastra scholars.',
+      'Structured self-paced courses, live webinars, 1-on-1 faculty instruction, and in-person workshops welcoming learners of all ages—from beginners to advanced Śāstra scholars.',
     image: IMAGES.austinCamp.src,
     imageAlt: IMAGES.austinCamp.alt,
     primaryHref: '/courses',
@@ -56,7 +56,7 @@ const CORE_AREAS = [
     tag: 'Academic Grants & IKS',
     title: 'Research & Knowledge',
     description:
-      'Supporting US and non-US institutions on Sanskrit research, Indian Knowledge Systems (IKS), computational linguistic tools, and curated open Sanskrit text repositories.',
+      'Supporting U.S. and international institutions on Sanskrit research, Indian Knowledge Systems (IKS), computational linguistic tools, and curated open Sanskrit text repositories.',
     image: IMAGES.mitTalk.src,
     imageAlt: IMAGES.mitTalk.alt,
     primaryHref: DEFAULT_LINKS.whereSanskrit,
@@ -79,66 +79,6 @@ const CORE_AREAS = [
     primaryLabel: 'View Photo Gallery',
     secondaryHref: '/testimonials',
     secondaryLabel: 'Learner Testimonials',
-  },
-];
-
-const FEATURED_PORTALS = [
-  {
-    num: '01',
-    tag: 'E-Learning Platform',
-    title: 'Sanskrit From Home',
-    urlLabel: 'sanskritfromhome.org',
-    href: 'https://www.sanskritfromhome.org/',
-    image: IMAGES.sfhPlatform.src,
-    description:
-      'Live and pre-recorded Sanskrit courses in stotras, grammar (vyakarana), Vedanta, and yoga—accessible to learners of every age and background.',
-    secondaryHref: '/courses',
-    secondaryLabel: 'Browse {courses} Courses',
-    tone: 'sapphire',
-  },
-  {
-    num: '02',
-    tag: 'Parent Foundation',
-    title: 'Vyoma Linguistic Labs Foundation',
-    urlLabel: 'vyoma.org',
-    href: 'https://vyoma.org/',
-    image: IMAGES.vyomaFoundation.src,
-    description:
-      'Main foundation portal for Sanskrit e-learning, scholarly research, digital innovations, and global cultural preservation programs.',
-    tone: 'porcelain',
-  },
-];
-
-const ECOSYSTEM_PORTALS = [
-  {
-    num: '03',
-    tag: 'Open Directory',
-    title: 'Where Sanskrit',
-    urlLabel: 'vyoma.org/where-sanskrit',
-    href: 'https://vyoma.org/where-sanskrit/',
-    image: IMAGES.vyomaIksCourse.src,
-    description:
-      'Curated directory of Sanskrit text repositories, dictionaries, computational tools, fonts, and learning resources.',
-  },
-  {
-    num: '04',
-    tag: 'Catalog & Media',
-    title: 'Digital Sanskrit Guru',
-    urlLabel: 'digitalsanskritguru.com',
-    href: 'https://digitalsanskritguru.com/product-catalog/',
-    image: IMAGES.dsgCatalog.src,
-    description:
-      'Product catalog for e-learning bundles, USB/pendrive versions, books, and interactive Sanskrit learning games.',
-  },
-  {
-    num: '05',
-    tag: 'Mobile Learning',
-    title: 'Vyoma Sanskrit E-Learning Inc.',
-    urlLabel: 'vyomausa.org · Apps',
-    href: '/apps',
-    image: IMAGES.sfhMobileApp.src,
-    description:
-      'Official Vyoma Samskrita-Seva mobile apps including Sanskrit From Home on Google Play Store and Apple iOS App Store.',
   },
 ];
 
@@ -171,7 +111,7 @@ const ACTIVITIES = [
     summary:
       'Supporting institutional research and academic initiatives that advance Sanskrit development and outreach.',
     points: [
-      'Funding US and non-US organizations on Sanskrit research & academic projects',
+      'Funding U.S. and international organizations on Sanskrit research & academic projects',
       'Requires formal project proposals with clear objectives and deliverables',
       'Unanimous Board approval required (individuals are not funded directly)',
     ],

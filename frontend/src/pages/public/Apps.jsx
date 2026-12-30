@@ -99,7 +99,7 @@ export default function Apps() {
 
             <p className="noir-kicker noir-kicker--gold">
               <span className="noir-kicker__line" aria-hidden="true" />
-              <ShinyText>Vyoma Samskrita-Seva Apps</ShinyText>
+              <ShinyText>Vyoma Saṃskṛta-Sevā Apps</ShinyText>
             </p>
 
             <SplitText
@@ -169,7 +169,7 @@ export default function Apps() {
                       />
                       <div className="noir-device__footer">
                         <div>
-                          <small>FLAGSHIP · SL. NO 01</small>
+                          <small>FLAGSHIP APP</small>
                           <strong>Sanskrit From Home</strong>
                         </div>
                         <span className="noir-device__platforms">iOS · Android</span>
@@ -204,7 +204,7 @@ export default function Apps() {
                 <span className="noir-bento-card__num">01</span>
                 <h3>{liveStats.coursesText} Structured Sanskrit Courses</h3>
                 <p>
-                  Study Vyakarana, Bhagavad Gita, Stotras, Vedanta, Yoga, Ganita, and Indian Knowledge Systems at your
+                  Study Vyākaraṇa, Bhagavad Gītā, Stotras, Vedānta, Yoga, Gaṇita, and Indian Knowledge Systems at your
                   own rhythm—guided by {liveStats.teachersText} dedicated scholars.
                 </p>
                 <div className="noir-bento-card__tags">
@@ -248,7 +248,7 @@ export default function Apps() {
               <span className="noir-kicker__line" aria-hidden="true" />
               <ShinyText>Official Vyoma USA Directory</ShinyText>
             </p>
-            <h2 id="apps-directory-title">List of Apps available on Google Play Store and iOS / App Store</h2>
+            <h2 id="apps-directory-title">Get the app on Google Play and the App Store</h2>
           </div>
 
           <BlurReveal delay={80}>
@@ -257,25 +257,21 @@ export default function Apps() {
                 <table className="noir-table">
                   <thead>
                     <tr>
-                      <th scope="col">Sl. No</th>
                       <th scope="col">App Name</th>
-                      <th scope="col">Google Play Store</th>
-                      <th scope="col">iOS / App Store</th>
+                      <th scope="col">Google Play</th>
+                      <th scope="col">App Store</th>
                     </tr>
                   </thead>
                   <tbody>
                     {OFFICIAL_APPS_LIVE.map((app) => (
-                      <tr key={app.sl}>
-                        <td data-label="Sl. No">
-                          <span className="noir-table__sl">{String(app.sl).padStart(2, '0')}</span>
-                        </td>
+                      <tr key={app.sl || app.name}>
                         <td data-label="App Name">
                           <div className="noir-table__app">
                             <strong>{app.name}</strong>
                             <span>{app.tagline}</span>
                           </div>
                         </td>
-                        <td data-label="Google Play Store">
+                        <td data-label="Google Play">
                           <a
                             href={app.googlePlayUrl}
                             target="_blank"
@@ -285,7 +281,7 @@ export default function Apps() {
                             <img src={app.googlePlayBadge} alt="Google Play Store" />
                           </a>
                         </td>
-                        <td data-label="iOS / App Store">
+                        <td data-label="App Store">
                           <a
                             href={app.appStoreUrl}
                             target="_blank"

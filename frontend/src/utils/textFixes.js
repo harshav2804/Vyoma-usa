@@ -13,6 +13,17 @@ const SITE_FIXES = [
   [/\$0\.00 membership fee\b/g, 'free membership'],
   [/\$0\.00 (open )?membership\b/gi, 'free $1membership'],
   [/विद्या दानं परमं दानम्/g, 'विद्यादानं परमं दानम्'],
+  [/\bU S Bank\b/g, 'U.S. Bank'],
+  // Sanskrit words in IAST
+  [/\bVyakarana\b/g, 'Vyākaraṇa'],
+  [/\bvyakarana\b/g, 'vyākaraṇa'],
+  [/\bVedanta\b/g, 'Vedānta'],
+  [/\bBhagavad Gita\b/g, 'Bhagavad Gītā'],
+  [/\bGanita\b/g, 'Gaṇita'],
+  [/\bRamayana\b/g, 'Rāmāyaṇa'],
+  [/\bSundarakanda\b/g, 'Sundarakāṇḍa'],
+  [/\bShastra\b/g, 'Śāstra'],
+  [/\bSamskrita-Seva\b/g, 'Saṃskṛta-Sevā'],
 ];
 
 const COURSE_FIXES = [

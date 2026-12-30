@@ -41,33 +41,40 @@ export const NAV_ITEMS = [
   { id: 'join', label: 'Join Us', href: '/join-us' },
 ];
 
+// Old or short addresses that have no page of their own open the right page or section instead
+export const MOVED_PAGES = {
+  '/about/mission': '/about#mission',
+  '/about/leadership': '/about#leadership',
+  '/about/governance': '/about#governance',
+  '/our-work/education': '/our-work#education',
+  '/our-work/technology': '/our-work#technology',
+  '/our-work/research': '/our-work#research',
+  '/our-work/outreach': '/our-work#outreach',
+  '/learning': '/courses',
+  '/impact': '/#impact',
+  '/community': '/#community',
+  '/news': '/#community',
+  '/events': '/#upcoming-events',
+  '/partners': '/join-us',
+  '/privacy': '/privacy-policy',
+  '/terms': '/privacy-policy',
+  '/matching-donation': '/matching-donations',
+};
+
 export const SITE_PAGES = {
-  '/about': { title: 'About Vyoma', eyebrow: 'Our organization', description: 'Vyoma Sanskrit E-Learning Inc. is a U.S. nonprofit educational organization making Sanskrit learning accessible through technology, teaching and community initiatives.' },
-  '/about/mission': { title: 'Mission & vision', eyebrow: 'Our purpose', description: 'Vyoma’s educational mission is to teach Sanskrit to the public through e-learning tools and other teaching methods.' },
-  '/about/leadership': { title: 'Leadership', eyebrow: 'Our organization', description: 'Learn about the people responsible for guiding Vyoma Sanskrit E-Learning Inc.' },
-  '/about/governance': { title: 'Governance', eyebrow: 'Transparency', description: 'Explore the governance and organizational information of Vyoma Sanskrit E-Learning Inc.' },
-  '/our-work': { title: 'Our work', eyebrow: 'Education · technology · knowledge', description: 'Vyoma supports Sanskrit education, digital learning, academic projects and outreach.' },
-  '/our-work/education': { title: 'Sanskrit education', eyebrow: 'Our work', description: 'Explore learning opportunities that make Sanskrit accessible to learners with different backgrounds and goals.' },
-  '/our-work/technology': { title: 'Technology & innovation', eyebrow: 'Our work', description: 'Digital tools and e-learning technologies help connect Sanskrit learners, teachers and resources.' },
-  '/our-work/research': { title: 'Research & knowledge', eyebrow: 'Our work', description: 'Vyoma supports research and academic projects related to Sanskrit development, education and outreach.' },
-  '/our-work/outreach': { title: 'Community & outreach', eyebrow: 'Our work', description: 'Learn about educational workshops and community-based ways to connect with Sanskrit.' },
-  '/courses': { title: 'Free Courses', eyebrow: 'Vyoma Saṃskṛta-Pāṭhaśālā', description: 'Browse live free Sanskrit courses synced from Vyoma Sanskrit E-Learning Inc.' },
+  '/about': { title: 'About Vyoma', eyebrow: 'Our organization', description: 'Vyoma Sanskrit E-Learning Inc. is a U.S. non-profit educational organization making Sanskrit learning accessible through technology, teaching and community initiatives.' },
+  '/our-work': { title: 'Our Work', eyebrow: 'Education · technology · knowledge', description: 'Vyoma supports Sanskrit education, digital learning, academic projects and outreach.' },
+  '/courses': { title: 'Free Courses', eyebrow: 'Vyoma Saṃskṛta-Pāṭhaśālā', description: 'Browse free online Sanskrit courses in grammar, stotras, Vedānta, literature and more.' },
   '/apps': { title: 'Apps', eyebrow: 'Vyoma Saṃskṛta-Sevā Apps', description: 'Download official Vyoma Sanskrit learning apps including Sanskrit From Home on Google Play Store and Apple App Store.' },
   '/testimonials': { title: 'Testimonials', eyebrow: 'What others think about Vyoma', description: 'Read learner reflections and watch Why Sanskrit video stories from the Vyoma USA global community.' },
-  '/learning': { title: 'Courses & Learning', eyebrow: 'Explore Sanskrit', description: 'Discover Sanskrit courses, digital resources and learning opportunities from Vyoma and its learning partners.' },
-  '/impact': { title: 'Our impact', eyebrow: 'Learning at scale', description: 'Explore verified indicators from Vyoma’s broader learning ecosystem.' },
-  '/community': { title: 'Community', eyebrow: 'Learn together', description: 'Connect with the learners, teachers and supporters who share an interest in Sanskrit education.' },
   '/membership': { title: 'Membership & Join Us', eyebrow: 'Get involved', description: 'Vyoma membership is free and open to everyone. Join our movement of accessible Sanskrit education.' },
   '/join-us': { title: 'Join Us', eyebrow: 'How can anyone join this wonderful movement?', description: 'Join Vyoma Sanskrit E-Learning Inc. through free, open membership, volunteering, hosting workshops, or employer matching donations.' },
   '/volunteer': { title: 'Volunteer', eyebrow: 'Get involved', description: 'Find out how to connect with Vyoma about contributing time and skills to its educational mission.' },
-  '/partners': { title: 'Partnerships', eyebrow: 'Get involved', description: 'Connect with Vyoma about educational partnerships, academic projects and outreach.' },
-  '/news': { title: 'News & events', eyebrow: 'From the Vyoma community', description: 'Find updates, events and community highlights from Vyoma.' },
-  '/events': { title: 'Events', eyebrow: 'From the Vyoma community', description: 'Explore Vyoma events, workshops and shared learning experiences.' },
   '/gallery': { title: 'Gallery', eyebrow: 'From the Vyoma community', description: 'Browse photographs and highlights from Vyoma’s educational activities.' },
   '/donate': { title: 'Support Vyoma', eyebrow: 'Knowledge deserves to be shared', description: 'Your support helps sustain accessible Sanskrit education, knowledge initiatives and educational resources.' },
   '/matching-donations': { title: 'Matching Donations & Volunteer Hours', eyebrow: 'Double or triple your gift', description: 'Learn how to match your donation or volunteer hours to Vyoma Sanskrit E-Learning Inc. (EIN 84-2818659) through 22+ supported U.S. companies.' },
+  '/privacy-policy': { title: 'Privacy Policy', eyebrow: 'Website information', description: 'How Vyoma Sanskrit E-Learning Inc. collects, uses and protects your information.' },
   '/contact': { title: 'Contact Vyoma', eyebrow: 'We would love to hear from you', description: 'Contact Vyoma Sanskrit E-Learning Inc. with questions about our organization, learning programs or community.' },
-  '/terms': { title: 'Terms & conditions', eyebrow: 'Website information', description: 'Review the terms that apply to use of the Vyoma USA website.' },
 };
 
 // Backup figures only. The website shows live Edmingle numbers; these appear only if Edmingle has never been reached.
@@ -261,12 +268,12 @@ export const IMAGES = {
   ),
   googleMountainView: direct(
     mongoMedia('6b0e51f0bd291c5db1e25953'),
-    'Leadership Lessons on Ramayana at Google Mountain View, California',
+    'Leadership Lessons on Rāmāyaṇa at Google Mountain View, California',
     'Vyoma USA Tour 2024 · Google Mountain View, CA'
   ),
   utAustin: direct(
     mongoMedia('6b0e51f0bd291c5db1e25956'),
-    'Discourse on Management Lessons from Sundarakanda at the University of Texas',
+    'Discourse on Management Lessons from Sundarakāṇḍa at the University of Texas',
     'Vyoma USA Tour 2024 · University of Texas'
   ),
   austinCamp: direct(
@@ -276,7 +283,7 @@ export const IMAGES = {
   ),
   chinmayaAndover: direct(
     mongoMedia('6b0e51f1bd291c5db1e2595c'),
-    'Discourse on Nine Gems from Sundarakanda at Chinmaya Andover',
+    'Discourse on Nine Gems from Sundarakāṇḍa at Chinmaya Andover',
     'Vyoma USA Tour 2024 · Andover, MA'
   ),
   powerOfSanskrit: direct(

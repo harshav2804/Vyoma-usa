@@ -75,8 +75,8 @@ const SECTIONS = [
         text: 'Processes online PayPal, Debit/Credit Card, and Monthly/Yearly recurring donations under PayPal’s own Privacy Statement and PCI-DSS security standards.',
       },
       {
-        label: 'Sanskrit From Home / Edmingle LMS',
-        text: 'Powers our live catalog of free online Sanskrit courses. When you click through to enroll in a course on sanskritfromhome.org, that portal’s privacy terms apply.',
+        label: 'Sanskrit From Home',
+        text: 'Provides our catalog of free online Sanskrit courses. When you click through to enroll in a course on sanskritfromhome.org, that portal’s privacy terms apply.',
       },
       {
         label: 'Cloud Infrastructure & Email Delivery',
