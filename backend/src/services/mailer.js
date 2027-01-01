@@ -19,11 +19,11 @@ function getDefaultFrom(fallbackLabel = 'Vyoma Sanskrit E-Learning Inc.') {
   return (process.env.SMTP_FROM || `"${fallbackLabel}" <${user}>`).trim();
 }
 
-function createSmtpTransporter(portOverride) {
-  const host = (process.env.SMTP_HOST || '').trim();
-  const port = Number(portOverride || process.env.SMTP_PORT || 587);
-  const user = (process.env.SMTP_USER || '').trim();
-  const pass = (process.env.SMTP_PASS || '').trim();
+function createSmtpTransporter(portOverride, creds = null) {
+  const host = ((creds && creds.host) || process.env.SMTP_HOST || '').trim();
+  const port = Number(portOverride || (creds && creds.port) || process.env.SMTP_PORT || 587);
+  const user = ((creds && creds.user) || process.env.SMTP_USER || '').trim();
+  const pass = ((creds && creds.pass) || process.env.SMTP_PASS || '').trim();
 
   return nodemailer.createTransport({
     host,
@@ -35,6 +35,60 @@ function createSmtpTransporter(portOverride) {
     greetingTimeout: 8000,
     socketTimeout: 12000,
   });
+}
+
+function getAdminOtpSmtpAccounts() {
+  const host = (process.env.ADMIN_OTP_SMTP_HOST || process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+  const port = Number(process.env.ADMIN_OTP_SMTP_PORT || process.env.SMTP_PORT || 587);
+  const accounts = [];
+  const u1 = (process.env.ADMIN_OTP_SMTP_USER || '').trim();
+  const p1 = (process.env.ADMIN_OTP_SMTP_PASS || '').replace(/\s+/g, '').trim();
+  if (host && u1 && p1) accounts.push({ host, port, user: u1, pass: p1 });
+  const u2 = (process.env.ADMIN_OTP_FALLBACK_SMTP_USER || '').trim();
+  const p2 = (process.env.ADMIN_OTP_FALLBACK_SMTP_PASS || '').replace(/\s+/g, '').trim();
+  if (host && u2 && p2) accounts.push({ host, port, user: u2, pass: p2 });
+  return accounts;
+}
+
+function isAdminOtpEmailConfigured() {
+  return getAdminOtpSmtpAccounts().length > 0 || isEmailConfigured();
+}
+
+function getAdminOtpFrom(fallbackLabel = 'Vyoma USA Admin') {
+  const custom = (process.env.ADMIN_OTP_SMTP_FROM || '').trim();
+  if (custom) return custom;
+  const accounts = getAdminOtpSmtpAccounts();
+  if (accounts.length > 0) return `"${fallbackLabel}" <${accounts[0].user}>`;
+  return getDefaultFrom(fallbackLabel);
+}
+
+async function sendAdminOtpMailSafe(mailOptions) {
+  const accounts = getAdminOtpSmtpAccounts();
+  if (accounts.length === 0) {
+    return sendMailSafe(mailOptions);
+  }
+  let lastErr = null;
+  for (const acct of accounts) {
+    const primaryPort = acct.port || 587;
+    const fallbackPort = primaryPort === 465 ? 587 : 465;
+    const opts = {
+      ...mailOptions,
+      from: mailOptions.from && mailOptions.from.includes(acct.user)
+        ? mailOptions.from
+        : `"Vyoma USA Admin" <${acct.user}>`,
+    };
+    for (const port of [primaryPort, fallbackPort]) {
+      try {
+        const t = createSmtpTransporter(port, acct);
+        await t.sendMail(opts);
+        return { sent: true, via: `admin-smtp:${acct.user}:${port}` };
+      } catch (err) {
+        lastErr = err;
+        console.warn(`[Mailer] Admin OTP SMTP (${acct.user}:${port}) failed: ${err.message}`);
+      }
+    }
+  }
+  throw new Error(lastErr?.message || 'Admin OTP SMTP delivery failed');
 }
 
 async function sendViaResend({ from, to, bcc, replyTo, subject, html, text, attachments }) {
@@ -118,7 +172,10 @@ async function sendMailSafe(mailOptions) {
 
 module.exports = {
   isEmailConfigured,
+  isAdminOtpEmailConfigured,
   getDefaultFrom,
+  getAdminOtpFrom,
   sendMailSafe,
+  sendAdminOtpMailSafe,
 };
 

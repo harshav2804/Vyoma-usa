@@ -43,7 +43,14 @@ const {
   sendThankYouEmail,
   sendDonationNoticeEmail,
 } = require('../services/receiptService');
-const { isEmailConfigured, getDefaultFrom, sendMailSafe } = require('../services/mailer');
+const {
+  isEmailConfigured,
+  isAdminOtpEmailConfigured,
+  getDefaultFrom,
+  getAdminOtpFrom,
+  sendMailSafe,
+  sendAdminOtpMailSafe,
+} = require('../services/mailer');
 const {
   applyEdmingleStatsToContent,
   fetchLiveEdmingleStats,
@@ -300,20 +307,24 @@ async function getPrimaryAdminRecord() {
 
 async function getAllowedAdminEmails() {
   const { primaryEmail } = await getPrimaryAdminRecord();
-  return [primaryEmail];
+  const extra = String(process.env.ADMIN_ALLOWED_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => e && e.includes('@'));
+  return Array.from(new Set([primaryEmail, ...extra].filter(Boolean)));
 }
 
 async function sendAdminOtpEmail(targetInbox, code, subjectTitle = 'Your 6-Digit Login OTP', detailText = '') {
   const inbox = String(targetInbox || DEFAULT_SUPPORT_EMAIL).trim().toLowerCase();
 
-  if (!isEmailConfigured()) {
+  if (!isAdminOtpEmailConfigured()) {
     if (IS_HOSTED) throw new Error('Email is not set up on this server, so the OTP could not be sent.');
     console.log(`[Admin Security OTP] Email not configured. Test OTP for ${inbox}: ${code} (expires in 5 min)`);
     return { sent: false, devMode: true, deliveredTo: inbox };
   }
 
-  const from = getDefaultFrom('Vyoma USA Admin');
-  await sendMailSafe({
+  const from = getAdminOtpFrom('Vyoma USA Admin');
+  await sendAdminOtpMailSafe({
     from,
     to: inbox,
     subject: `${code} — Vyoma USA Admin: ${subjectTitle}`,
@@ -340,13 +351,14 @@ async function sendAdminOtpEmail(targetInbox, code, subjectTitle = 'Your 6-Digit
 // Public: Check admin login methods available (never exposes email address or secrets)
 router.get('/auth/email-otp/status', async (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const smtpReady = isEmailConfigured();
+  const smtpReady = isAdminOtpEmailConfigured();
   const { passwordLoginEnabled } = await getPrimaryAdminRecord();
+  const allowed = await getAllowedAdminEmails();
   return res.json({
     ok: true,
     smtpReady,
     passwordLoginEnabled,
-    allowedCount: 1,
+    allowedCount: allowed.length,
   });
 });
 
@@ -354,7 +366,7 @@ router.get('/auth/email-otp/status', async (_req, res) => {
 router.get('/auth/security-profile', authenticate, async (_req, res) => {
   try {
     const { primaryEmail, passwordLoginEnabled } = await getPrimaryAdminRecord();
-    const smtpReady = isEmailConfigured();
+    const smtpReady = isAdminOtpEmailConfigured();
     return res.json({
       ok: true,
       primaryEmail,
@@ -433,10 +445,13 @@ router.post('/auth/vault-otp/request', authenticate, async (req, res) => {
       meta: { section, ip, actor },
     });
 
-    const inbox = String(primaryEmail || DEFAULT_SUPPORT_EMAIL).trim().toLowerCase();
+    const actorEmail = req.admin?.username && String(req.admin.username).includes('@')
+      ? String(req.admin.username).trim().toLowerCase()
+      : '';
+    const inbox = String(actorEmail || primaryEmail || DEFAULT_SUPPORT_EMAIL).trim().toLowerCase();
     const maskedInbox = maskSupportEmail(inbox);
 
-    if (!isEmailConfigured()) {
+    if (!isAdminOtpEmailConfigured()) {
       if (IS_HOSTED) throw new Error('Email is not set up on this server, so the OTP could not be sent.');
       console.log(`[Vault Red Alert OTP] Email not configured. Test Vault OTP for ${section}: ${code}`);
       return res.json({
@@ -449,8 +464,8 @@ router.post('/auth/vault-otp/request', authenticate, async (req, res) => {
       });
     }
 
-    const from = getDefaultFrom('Vyoma USA Security Alert');
-    await sendMailSafe({
+    const from = getAdminOtpFrom('Vyoma USA Security Alert');
+    await sendAdminOtpMailSafe({
       from,
       to: inbox,
       subject: `[SECURITY ALERT] OTP ${code} — Someone Tried to Access ${section}`,
